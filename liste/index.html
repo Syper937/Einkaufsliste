@@ -199,7 +199,8 @@
 
   /* Link zum Rezeptbuch, oben rechts */
   .umschalter {
-    float: right; position: relative; z-index: 1;
+    /* oben links, auf einer eigenen Linie über der Überschrift */
+    display: block; width: fit-content; position: relative; z-index: 1;
     color: var(--rot); font-size: 22px; font-weight: 700;
     text-decoration: none; height: var(--zeile);
   }
