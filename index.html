@@ -153,8 +153,15 @@
     document.getElementById("info-rezepte").textContent = n === 1 ? "1 Rezept" : `${n} Rezepte`;
 
     // 3: Essensplan – was gibt's heute, welche Tage sind geplant?
+    // Der Plan ist eine feste Woche: "montag" … "sonntag" (ältere Einträge nach Datum gehen auch noch)
     const plan = lesen("essensplan") || {};
-    const heuteEintrag = plan[tagSchluessel(heute)];
+    const WOCHENTAGE = ["montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag"];
+    const montag = new Date(heute); montag.setDate(heute.getDate() - ((heute.getDay() + 6) % 7));
+    const eintragFuer = i => {
+      const tag = new Date(montag); tag.setDate(montag.getDate() + i);
+      return plan[WOCHENTAGE[i]] || plan[tagSchluessel(tag)];
+    };
+    const heuteEintrag = eintragFuer((heute.getDay() + 6) % 7);
     let heuteText = "";
     if (heuteEintrag) {
       const titel = (heuteEintrag.rezepte || []).map(id => (rezepte.find(x => String(x.id) === String(id)) || {}).titel).filter(Boolean);
@@ -165,14 +172,12 @@
 
     const woche = document.getElementById("woche");
     woche.innerHTML = "";
-    const montag = new Date(heute); montag.setDate(heute.getDate() - ((heute.getDay() + 6) % 7));
     ["M", "D", "M", "D", "F", "S", "S"].forEach((buchstabe, i) => {
-      const tag = new Date(montag); tag.setDate(montag.getDate() + i);
-      const e = plan[tagSchluessel(tag)];
+      const e = eintragFuer(i);
       const span = document.createElement("span");
       span.textContent = buchstabe;
       if (e && ((e.text || "").trim() || (e.rezepte || []).length)) span.classList.add("voll");
-      if (tag.toDateString() === heute.toDateString()) span.classList.add("heute");
+      if (i === (heute.getDay() + 6) % 7) span.classList.add("heute");
       woche.appendChild(span);
     });
   }

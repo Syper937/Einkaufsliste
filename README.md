@@ -8,10 +8,11 @@ Eine interaktive Einkaufsliste im Look eines linierten Notizblocks – gebaut mi
 Die App startet mit drei Kacheln: **Einkaufsliste**, **Rezepte** und **Essensplan**. Jede Kachel zeigt gleich das Wichtigste – wie viel noch offen ist, wie viele Rezepte es gibt und was heute auf dem Plan steht.
 
 ## Essensplan
-- Die Tage einer Woche (Montag bis Sonntag) untereinander, der heutige Tag ist markiert
+- Eine feste Woche von Montag bis Sonntag untereinander – ohne Datum und ohne Kalenderwoche; der heutige Wochentag ist markiert
 - Unter jedem Tag ein Freifeld für eigene Einträge, z. B. „Reste“ oder „Essen bei Oma“
 - **„+ Rezept einfügen“** wählt ein gespeichertes Rezept aus dem Rezeptbuch (mit Suche); antippen öffnet das Rezept, × nimmt es wieder aus dem Plan
-- Mit ‹ und › durch die Wochen blättern, „Heute“ springt zurück
+- „Heute“ springt zum heutigen Wochentag
+- Ältere Einträge, die noch nach Datum gespeichert waren, werden einmalig übernommen: die der aktuellen Woche landen auf den passenden Wochentagen, alle alten bleiben unter `essensplan-alt` im Speicher
 - Alles wird sofort gespeichert
 
 ## Einkaufsliste – Funktionen

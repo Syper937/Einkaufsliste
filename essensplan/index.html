@@ -57,26 +57,11 @@
 
   h1 { font-size: 30px; line-height: 1.15; font-weight: 700; margin: 6px 0 4px; }
 
-  /* ---------- Woche wählen ---------- */
-  .wochenwahl {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    margin-top: 10px; padding: 6px; background: var(--karte); border-radius: 14px; box-shadow: var(--schatten);
-  }
-  .wochenwahl button {
-    width: 40px; height: 40px; border-radius: 10px; font-size: 22px; color: var(--gruen);
-    display: flex; align-items: center; justify-content: center;
-  }
-  .wochenwahl button:hover { background: var(--feld); }
-  .wochenwahl .mitte { text-align: center; line-height: 1.25; }
-  .wochenwahl .kw { font-size: 13px; color: var(--text2); }
-  .wochenwahl .spanne { font-weight: 600; }
-
   /* ---------- Tage ---------- */
   .tag { background: var(--karte); border-radius: 16px; padding: 14px 16px; margin-top: 12px; box-shadow: var(--schatten); }
   .tag.heute { box-shadow: 0 0 0 2px var(--orange), var(--schatten); }
   .tag-kopf { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
   .tag-name { font-size: 19px; font-weight: 700; }
-  .tag-datum { color: var(--text2); font-size: 15px; }
   .marke { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--orange); background: var(--orange-hell); padding: 2px 8px; border-radius: 99px; }
 
   /* Eingefügte Rezepte */
@@ -160,15 +145,6 @@
 
   <h1>Essensplan</h1>
 
-  <div class="wochenwahl">
-    <button type="button" id="zurueck-woche" aria-label="Vorige Woche">‹</button>
-    <div class="mitte">
-      <div class="kw" id="kw"></div>
-      <div class="spanne" id="spanne"></div>
-    </div>
-    <button type="button" id="vor-woche" aria-label="Nächste Woche">›</button>
-  </div>
-
   <div id="tage"></div>
 </div>
 
@@ -188,16 +164,42 @@
 <script>
   // ---------- Daten ----------
   // Der Plan liegt im selben Gerätespeicher wie Einkaufsliste und Rezepte.
-  // Aufbau: { "2026-11-16": { text: "Reste", rezepte: [id, id] }, ... }
+  // Eine feste Woche ohne Datum. Aufbau: { "montag": { text: "Reste", rezepte: [id, id] }, ... }
   const PLAN = "essensplan";
   const REZEPTE = "rezeptbuch";
   const TAGE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+  const SCHLUESSEL = TAGE.map(t => t.toLowerCase());
   const $ = id => document.getElementById(id);
+
+  // Welcher Wochentag ist heute? (0 = Montag … 6 = Sonntag)
+  const heuteNr = () => (new Date().getDay() + 6) % 7;
+
+  // Früher war der Plan nach Datum gespeichert ("2026-11-16").
+  // Die Einträge der aktuellen Woche werden einmalig auf die Wochentage übernommen,
+  // alle alten Datums-Einträge werden unter "essensplan-alt" aufgehoben.
+  function altenPlanUmstellen(p) {
+    const datumsTage = Object.keys(p).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k));
+    if (!datumsTage.length) return p;
+    const datum = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const montag = new Date(); montag.setHours(12, 0, 0, 0); montag.setDate(montag.getDate() - heuteNr());
+    SCHLUESSEL.forEach((s, i) => {
+      const d = new Date(montag); d.setDate(montag.getDate() + i);
+      if (p[datum(d)] && !p[s]) p[s] = p[datum(d)];
+    });
+    try {
+      const alt = JSON.parse(localStorage.getItem(PLAN + "-alt")) || {};
+      datumsTage.forEach(k => { alt[k] = p[k]; delete p[k]; });
+      localStorage.setItem(PLAN + "-alt", JSON.stringify(alt));
+      localStorage.setItem(PLAN, JSON.stringify(p));
+    } catch (e) {}
+    return p;
+  }
 
   let plan = {};
   let rezepte = [];
   function laden() {
     try { plan = JSON.parse(localStorage.getItem(PLAN)) || {}; } catch (e) { plan = {}; }
+    plan = altenPlanUmstellen(plan);
     try { const r = JSON.parse(localStorage.getItem(REZEPTE)); rezepte = (r && r.rezepte) || []; } catch (e) { rezepte = []; }
   }
   function speichern() {
@@ -211,41 +213,18 @@
   const eintrag = k => (plan[k] = plan[k] || { text: "", rezepte: [] });
   const rezeptVon = id => rezepte.find(r => String(r.id) === String(id));
 
-  // ---------- Datum ----------
-  const schluessel = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  function montagVon(d) { const m = new Date(d); m.setHours(12, 0, 0, 0); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return m; }
-  function kalenderwoche(d) {
-    const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-    t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
-    const jahresanfang = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
-    return Math.ceil(((t - jahresanfang) / 86400000 + 1) / 7);
-  }
-  const heute = () => new Date();
-  let montag = montagVon(heute());
-
-  // ---------- Woche zeichnen ----------
+  // ---------- Woche zeichnen (Montag bis Sonntag) ----------
   function zeichnen() {
-    const sonntag = new Date(montag); sonntag.setDate(montag.getDate() + 6);
-    const kurz = { day: "numeric", month: "long" };
-    $("kw").textContent = `KW ${kalenderwoche(montag)}`;
-    $("spanne").textContent = montag.getMonth() === sonntag.getMonth()
-      ? `${montag.getDate()}.–${sonntag.toLocaleDateString("de-DE", kurz)}`
-      : `${montag.toLocaleDateString("de-DE", kurz)} – ${sonntag.toLocaleDateString("de-DE", kurz)}`;
-    $("heute-knopf").disabled = schluessel(montag) === schluessel(montagVon(heute()));
-
     const tage = $("tage");
     tage.innerHTML = "";
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(montag); d.setDate(montag.getDate() + i);
-      tage.appendChild(tagKarte(d, i));
-    }
+    for (let i = 0; i < 7; i++) tage.appendChild(tagKarte(i));
     tage.querySelectorAll("textarea").forEach(passendeHoehe);
   }
 
-  function tagKarte(d, i) {
-    const k = schluessel(d);
+  function tagKarte(i) {
+    const k = SCHLUESSEL[i];
     const e = plan[k] || { text: "", rezepte: [] };
-    const istHeute = k === schluessel(heute());
+    const istHeute = i === heuteNr();
 
     const karte = document.createElement("section");
     karte.className = "tag" + (istHeute ? " heute" : "");
@@ -253,7 +232,6 @@
     karte.innerHTML = `
       <div class="tag-kopf">
         <span class="tag-name">${TAGE[i]}</span>
-        <span class="tag-datum">${d.getDate()}.${d.getMonth() + 1}.</span>
         ${istHeute ? '<span class="marke">Heute</span>' : ""}
       </div>
       <div class="gerichte"></div>
@@ -358,13 +336,9 @@
   $("schleier").addEventListener("click", e => { if (e.target === $("schleier")) auswahlSchliessen(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("schleier").hidden) auswahlSchliessen(); });
 
-  // ---------- Wochen blättern ----------
-  function woche(schritt) { montag.setDate(montag.getDate() + 7 * schritt); zeichnen(); window.scrollTo(0, 0); }
-  $("zurueck-woche").addEventListener("click", () => woche(-1));
-  $("vor-woche").addEventListener("click", () => woche(1));
+  // ---------- „Heute“ springt zum heutigen Wochentag ----------
   $("heute-knopf").addEventListener("click", () => {
-    montag = montagVon(heute()); zeichnen();
-    const karte = $("tag-" + schluessel(heute()));
+    const karte = $("tag-" + SCHLUESSEL[heuteNr()]);
     if (karte) karte.scrollIntoView({ block: "center", behavior: "smooth" });
   });
 
@@ -373,7 +347,7 @@
   zeichnen();
   // beim Öffnen gleich zum heutigen Tag
   requestAnimationFrame(() => {
-    const karte = $("tag-" + schluessel(heute()));
+    const karte = $("tag-" + SCHLUESSEL[heuteNr()]);
     if (karte && karte.getBoundingClientRect().top > window.innerHeight * .6) karte.scrollIntoView({ block: "center" });
   });
   // Zurück aus dem Rezeptbuch: Rezepte könnten sich geändert haben
