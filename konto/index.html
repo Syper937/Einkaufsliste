@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Konto</title>
-<!-- An- und Abmelden für die gemeinsame Einkaufsliste -->
+<!-- An- und Abmelden, Passwort ändern und zurücksetzen für die gemeinsame Einkaufsliste -->
 <meta name="theme-color" content="#f4f2ee">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -33,6 +33,10 @@
   button { font: inherit; font-weight: 600; width: 100%; min-height: 48px; border-radius: 12px; border: 0; background: var(--gruen); color: #fff; cursor: pointer; }
   button:disabled { opacity: .6; }
   button.ruhig { background: transparent; color: var(--rot); border: 1px solid var(--linie); }
+  button.text { background: none; color: var(--gruen); margin-top: 6px; }
+  .karte + .karte { margin-top: 16px; }
+  h2 { font-size: 20px; margin: 0 0 12px; }
+  .gut { color: var(--gruen); font-weight: 600; }
   .fehler { color: var(--rot); }
   .email { font-weight: 600; overflow-wrap: anywhere; }
 </style>
@@ -42,12 +46,32 @@
   <a class="zurueck" href="../index.html">‹ Start</a>
   <h1>Konto</h1>
 
+  <p class="gut" id="meldung" role="status" hidden></p>
+
+  <form class="karte" id="neu" hidden>
+    <h2>Neues Passwort</h2>
+    <label>Neues Passwort (mindestens 8 Zeichen)<input id="neu1" type="password" autocomplete="new-password" minlength="8" required></label>
+    <label>Noch einmal<input id="neu2" type="password" autocomplete="new-password" required></label>
+    <p class="fehler" role="alert" hidden></p>
+    <button>Speichern</button>
+  </form>
+
+  <form class="karte" id="vergessen" hidden>
+    <h2>Passwort vergessen</h2>
+    <p>Du bekommst eine E-Mail mit einem Link. Darüber legst du ein neues Passwort fest.</p>
+    <label>E-Mail<input id="email2" type="email" autocomplete="username" required></label>
+    <p class="fehler" role="alert" hidden></p>
+    <button>E-Mail schicken</button>
+    <button type="button" class="text" id="doch-nicht">Zurück zur Anmeldung</button>
+  </form>
+
   <form class="karte" id="anmelden" hidden>
     <p>Melde dich an, um die Einkaufsliste gemeinsam zu benutzen. Ohne Anmeldung bleibt sie nur auf diesem Gerät.</p>
     <label>E-Mail<input id="email" type="email" autocomplete="username" required></label>
     <label>Passwort<input id="passwort" type="password" autocomplete="current-password" required></label>
-    <p class="fehler" id="fehler" role="alert" hidden></p>
-    <button id="los">Anmelden</button>
+    <p class="fehler" role="alert" hidden></p>
+    <button>Anmelden</button>
+    <button type="button" class="text" id="zu-vergessen">Passwort vergessen?</button>
   </form>
 
   <section class="karte" id="angemeldet" hidden>
@@ -56,6 +80,15 @@
     <p class="leise">Geteilt wird nur die Einkaufsliste. Rezepte und Essensplan bleiben auf diesem Gerät.</p>
     <button class="ruhig" id="abmelden">Abmelden</button>
   </section>
+
+  <form class="karte" id="aendern" hidden>
+    <h2>Passwort ändern</h2>
+    <label>Bisheriges Passwort<input id="alt" type="password" autocomplete="current-password" required></label>
+    <label>Neues Passwort (mindestens 8 Zeichen)<input id="aendern1" type="password" autocomplete="new-password" minlength="8" required></label>
+    <label>Noch einmal<input id="aendern2" type="password" autocomplete="new-password" required></label>
+    <p class="fehler" role="alert" hidden></p>
+    <button>Passwort ändern</button>
+  </form>
 </main>
 
 <script src="../teilen/anmeldung.js"></script>
@@ -64,10 +97,53 @@
 <script>
   const $ = id => document.getElementById(id);
 
+  const SEITE = location.origin + location.pathname;
+
+  // Kommt man über den Link aus der E-Mail, steht der Zugang hinter dem # in der Adresse.
+  // Er wird nur für das neue Passwort benutzt, nicht gespeichert und sofort aus der Adresse entfernt.
+  let zugang = null, vergessen = false;
+  function linkLesen() {
+    const link = new URLSearchParams(location.hash.slice(1));
+    if (!link.size) return;
+    history.replaceState(null, "", SEITE);
+    if (link.get("type") === "recovery" && link.get("access_token")) zugang = link.get("access_token");
+    else if (link.get("error_code") || link.get("error")) {
+      vergessen = true;
+      zeigeFehler($("vergessen"), "Der Link ist abgelaufen oder wurde schon benutzt. Fordere einen neuen an.");
+    }
+  }
+
+  function zeigeFehler(formular, text) {
+    const el = formular.querySelector(".fehler");
+    el.textContent = text || "";
+    el.hidden = !text;
+  }
+  function melden(text) { $("meldung").textContent = text; $("meldung").hidden = !text; }
+
+  // Gemeinsamer Ablauf aller Formulare: Knopf sperren, Aktion ausführen, Fehler zeigen
+  function formular(id, aktion, fertig) {
+    const form = $(id), knopf = form.querySelector("button:not([type=button])");
+    form.addEventListener("submit", async e => {
+      e.preventDefault();
+      melden(""); zeigeFehler(form, "");
+      const beschriftung = knopf.textContent;
+      knopf.disabled = true; knopf.textContent = "Einen Moment …";
+      const fehler = await aktion();
+      knopf.disabled = false; knopf.textContent = beschriftung;
+      if (fehler) return zeigeFehler(form, fehler);
+      form.querySelectorAll("[type=password]").forEach(feld => { feld.value = ""; });
+      fertig();
+      zeichnen();
+    });
+  }
+  const zweimalGleich = (a, b) => $(a).value === $(b).value ? null : "Die beiden neuen Passwörter sind nicht gleich.";
+
   function zeichnen() {
     const s = Anmeldung.sitzung();
-    $("anmelden").hidden = !!s;
-    $("angemeldet").hidden = !s;
+    $("neu").hidden = !zugang;
+    $("vergessen").hidden = !!zugang || !!s || !vergessen;
+    $("anmelden").hidden = !!zugang || !!s || vergessen;
+    $("angemeldet").hidden = $("aendern").hidden = !!zugang || !s;
     if (!s) return;
     $("wer").textContent = s.email;
     const st = Abgleich.status();
@@ -79,17 +155,29 @@
     }[st.art] || "Wird abgeglichen …";
   }
 
-  $("anmelden").addEventListener("submit", async e => {
-    e.preventDefault();
-    $("fehler").hidden = true;
-    $("los").disabled = true; $("los").textContent = "Einen Moment …";
-    const fehler = await Anmeldung.anmelden($("email").value.trim(), $("passwort").value);
-    $("los").disabled = false; $("los").textContent = "Anmelden";
-    if (fehler) { $("fehler").textContent = fehler; $("fehler").hidden = false; return; }
-    $("passwort").value = "";
-    zeichnen();
-    Abgleich.jetzt();
+  formular("anmelden", () => Anmeldung.anmelden($("email").value.trim(), $("passwort").value), () => Abgleich.jetzt());
+
+  formular("vergessen", () => Anmeldung.passwortVergessen($("email2").value.trim(), SEITE), () => {
+    vergessen = false;
+    melden("Wenn es ein Konto mit dieser Adresse gibt, ist die E-Mail unterwegs. Schau auch im Spam-Ordner nach.");
   });
+
+  formular("neu", () => zweimalGleich("neu1", "neu2") || Anmeldung.passwortNeu($("neu1").value, zugang), () => {
+    zugang = null;
+    melden("Dein neues Passwort ist gespeichert. Melde dich jetzt damit an. Auf dem iPhone öffnest du dafür die App über den Home-Bildschirm.");
+  });
+
+  formular("aendern", () => zweimalGleich("aendern1", "aendern2") || Anmeldung.passwortAendern($("alt").value, $("aendern1").value),
+    () => melden("Dein Passwort ist geändert. Es gilt für alle Apps mit diesem Konto."));
+
+  function umschalten(an) {
+    vergessen = an;
+    melden(""); zeigeFehler($("vergessen"), ""); zeigeFehler($("anmelden"), "");
+    if (an) $("email2").value = $("email").value;
+    zeichnen();
+  }
+  $("zu-vergessen").addEventListener("click", () => umschalten(true));
+  $("doch-nicht").addEventListener("click", () => umschalten(false));
 
   $("abmelden").addEventListener("click", () => {
     if (!confirm("Auf diesem Gerät abmelden? Die Liste bleibt hier gespeichert, wird aber nicht mehr geteilt.")) return;
@@ -98,6 +186,8 @@
   });
 
   window.addEventListener("abgleich-status", zeichnen);
+  window.addEventListener("hashchange", () => { linkLesen(); zeichnen(); });
+  linkLesen();
   zeichnen();
   Abgleich.starten();
 </script>

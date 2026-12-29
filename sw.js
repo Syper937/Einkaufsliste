@@ -1,6 +1,6 @@
 // Speichert die App auf dem Handy zwischen, damit sie auch ohne Internet startet.
 // Bei Änderungen an der App die Versionsnummer erhöhen.
-const VERSION = "einkaufsliste-v20";
+const VERSION = "einkaufsliste-v21";
 const DATEIEN = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-512.png", "schrift.woff", "liste/", "liste/index.html", "rezepte/", "rezepte/index.html", "rezepte/erkennen.js", "rezepte/fotos.js", "rezepte/bildtext.js", "essensplan/", "essensplan/index.html", "konto/", "konto/index.html", "teilen/anmeldung.js", "teilen/zusammenfuehren.js", "teilen/abgleich.js"];
 
 self.addEventListener("install", e => {

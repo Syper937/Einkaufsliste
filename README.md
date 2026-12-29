@@ -26,6 +26,7 @@ Die App startet mit drei Kacheln: **Einkaufsliste**, **Rezepte** und **Essenspla
 
 ## Gemeinsame Liste
 - Anmelden über das Konto-Symbol auf der Startseite (E-Mail und Passwort). Konten und Haushalte werden im Supabase-Dashboard angelegt, siehe `supabase/einkaufsliste.sql`
+- Auf der Kontoseite lässt sich das Passwort ändern oder per E-Mail zurücksetzen. Dafür muss die Adresse der Kontoseite in Supabase unter Authentication → URL Configuration → Redirect URLs stehen
 - Änderungen gehen sofort in die gemeinsame Liste, neue Einträge der anderen erscheinen nach wenigen Sekunden
 - Ohne Internet geht alles weiter und wird später abgeglichen
 - Übertragen werden nur Änderungen. Ändern zwei Personen dasselbe Feld eines Artikels, gilt der Stand, der zuletzt abgeglichen wurde. Löschen gewinnt immer
@@ -66,7 +67,7 @@ Wichtig: Die App immer über das Symbol auf dem Home-Bildschirm öffnen. Safari 
 | `rezepte/ocr/` | Texterkennung: Tesseract-Engine (WebAssembly), deutsche Sprachdaten, Hintergrund-Worker `leser.js` |
 | `rezepte/fotos.js` | Speichert die Fotos in IndexedDB (größerer Speicher im Browser) |
 | `rezepte/erkennen.js` | Erkennt Zutaten und Schritte in eingefügtem Text |
-| `konto/index.html` | An- und Abmelden |
+| `konto/index.html` | An- und Abmelden, Passwort ändern und zurücksetzen |
 | `teilen/anmeldung.js` | Anmeldung bei Supabase und Zugriff auf die Datenbank |
 | `teilen/zusammenfuehren.js` | Regeln, wie Gerät und gemeinsame Liste zusammengeführt werden |
 | `teilen/abgleich.js` | Holt und sendet Änderungen |

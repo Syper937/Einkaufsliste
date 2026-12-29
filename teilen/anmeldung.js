@@ -20,8 +20,8 @@ const Anmeldung = (() => {
     }));
   }
 
-  const auth = (pfad, daten, token) => fetch(`${URL_BASIS}/auth/v1/${pfad}`, {
-    method: "POST",
+  const auth = (pfad, daten, token, methode = "POST") => fetch(`${URL_BASIS}/auth/v1/${pfad}`, {
+    method: methode,
     headers: { apikey: SCHLUESSEL, "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
     body: JSON.stringify(daten),
   });
@@ -44,6 +44,42 @@ const Anmeldung = (() => {
     const s = sitzung();
     localStorage.removeItem(SPEICHER);
     if (s) auth("logout?scope=local", {}, s.token).catch(() => {});
+  }
+
+  const OHNE_NETZ = "Keine Verbindung. Prüfe dein Internet und versuche es erneut.";
+
+  /** Schickt eine E-Mail mit einem Link zurück auf die Seite "ziel" */
+  async function passwortVergessen(email, ziel) {
+    try {
+      const antwort = await auth(`recover?redirect_to=${encodeURIComponent(ziel)}`, { email });
+      if (antwort.ok) return null;
+      const { error_code: code } = await antwort.json().catch(() => ({}));
+      if (code === "email_address_not_authorized") return "An diese Adresse kann Supabase keine E-Mail schicken.";
+      if (antwort.status === 429) return "Es wurden gerade schon E-Mails verschickt. Probiere es in einer Stunde noch einmal.";
+      return `Die E-Mail konnte nicht verschickt werden (${antwort.status}).`;
+    } catch (e) { return OHNE_NETZ; }
+  }
+
+  async function passwortSpeichern(neu, zugang, altes) {
+    const antwort = await auth("user", { password: neu, ...(altes && { current_password: altes }) }, zugang, "PUT");
+    if (antwort.ok) return null;
+    const { error_code: code } = await antwort.json().catch(() => ({}));
+    if (code === "same_password") return "Das ist schon dein aktuelles Passwort.";
+    if (code === "weak_password") return "Das Passwort ist zu einfach. Nimm ein längeres.";
+    if (antwort.status === 401 || antwort.status === 403) return "Der Link ist abgelaufen. Fordere einen neuen an.";
+    return `Das Passwort konnte nicht gespeichert werden (${antwort.status}).`;
+  }
+
+  /** Neues Passwort nach dem Link aus der E-Mail. "zugang" steckt im Link. */
+  async function passwortNeu(neu, zugang) {
+    try { return await passwortSpeichern(neu, zugang); } catch (e) { return OHNE_NETZ; }
+  }
+
+  /** Passwort ändern. Das bisherige wird durch eine neue Anmeldung geprüft. */
+  async function passwortAendern(altes, neu) {
+    const fehler = await anmelden(sitzung().email, altes);
+    if (fehler) return fehler.startsWith("E-Mail oder") ? "Das bisherige Passwort stimmt nicht." : fehler;
+    try { return await passwortSpeichern(neu, sitzung().token, altes); } catch (e) { return OHNE_NETZ; }
   }
 
   /** Gültiger Zugang, bei Bedarf erneuert. null = nicht (mehr) angemeldet */
@@ -78,5 +114,5 @@ const Anmeldung = (() => {
     return methode === "GET" ? antwort.json() : null;
   }
 
-  return { sitzung, anmelden, abmelden, datenbank };
+  return { sitzung, anmelden, abmelden, passwortVergessen, passwortNeu, passwortAendern, datenbank };
 })();
