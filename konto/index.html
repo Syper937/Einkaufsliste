@@ -66,7 +66,7 @@
   </form>
 
   <form class="karte" id="anmelden" hidden>
-    <p>Melde dich an, um die Einkaufsliste gemeinsam zu benutzen. Ohne Anmeldung bleibt sie nur auf diesem Gerät.</p>
+    <p>Melde dich an, um Einkaufsliste, Rezepte und Essensplan gemeinsam zu benutzen. Ohne Anmeldung bleibt alles nur auf diesem Gerät.</p>
     <label>E-Mail<input id="email" type="email" autocomplete="username" required></label>
     <label>Passwort<input id="passwort" type="password" autocomplete="current-password" required></label>
     <p class="fehler" role="alert" hidden></p>
@@ -77,7 +77,7 @@
   <section class="karte" id="angemeldet" hidden>
     <p>Angemeldet als <span class="email" id="wer"></span></p>
     <p id="stand" role="status"></p>
-    <p class="leise">Geteilt wird nur die Einkaufsliste. Rezepte und Essensplan bleiben auf diesem Gerät.</p>
+    <p class="leise">Geteilt werden Einkaufsliste, Rezepte mit Fotos und Essensplan.</p>
     <button class="ruhig" id="abmelden">Abmelden</button>
   </section>
 
@@ -94,6 +94,9 @@
 <script src="../teilen/anmeldung.js"></script>
 <script src="../teilen/zusammenfuehren.js"></script>
 <script src="../teilen/abgleich.js"></script>
+<script src="../rezepte/fotos.js"></script>
+<script src="../teilen/kueche.js"></script>
+<script src="../teilen/kueche-abgleich.js"></script>
 <script>
   const $ = id => document.getElementById(id);
 
@@ -148,9 +151,9 @@
     $("wer").textContent = s.email;
     const st = Abgleich.status();
     $("stand").textContent = {
-      ok: `Die Einkaufsliste ist abgeglichen (${new Date(st.um).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr).`,
+      ok: `Alles ist abgeglichen (${new Date(st.um).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr).`,
       offline: "Keine Verbindung. Änderungen werden später abgeglichen.",
-      "kein-haushalt": "Dieses Konto gehört noch zu keinem Haushalt. Die Liste wird deshalb nicht geteilt.",
+      "kein-haushalt": "Dieses Konto gehört noch zu keinem Haushalt. Es wird deshalb nichts geteilt.",
       fehler: `Der Abgleich hat nicht geklappt. ${st.text || ""}`,
     }[st.art] || "Wird abgeglichen …";
   }
@@ -180,7 +183,7 @@
   $("doch-nicht").addEventListener("click", () => umschalten(false));
 
   $("abmelden").addEventListener("click", () => {
-    if (!confirm("Auf diesem Gerät abmelden? Die Liste bleibt hier gespeichert, wird aber nicht mehr geteilt.")) return;
+    if (!confirm("Auf diesem Gerät abmelden? Alles bleibt hier gespeichert, wird aber nicht mehr geteilt.")) return;
     Anmeldung.abmelden();
     zeichnen();
   });

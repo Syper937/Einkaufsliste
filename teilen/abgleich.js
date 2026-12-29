@@ -4,14 +4,25 @@ const Abgleich = (() => {
   const LISTE = "einkaufsliste";
   const BASIS = "einkaufsliste-basis";    // Stand beim letzten Abgleich
   const ALLE = 5000;                      // solange die App offen ist: alle 5 Sekunden nachsehen
-  const SEITE = 1000;                     // so viele Zeilen gibt Supabase höchstens auf einmal heraus
+  const SEITE = 1000;
 
   let status = { art: "bereit" };         // bereit | ok | offline | fehler | kein-haushalt
   let laeuft = false, nochmal = false, wecker;
   let beschaeftigt = () => false;         // die Seite meldet hier, wenn gerade gezogen wird
 
   const lesen = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
-  const schreiben = (k, wert) => localStorage.setItem(k, JSON.stringify(wert));
+  // Zusammengehörige Stände schreiben: alles oder nichts. Sonst sähe es bei vollem Speicher so aus,
+  // als wäre auf dem Gerät etwas gelöscht worden.
+  function gemeinsamSchreiben(werte) {
+    const vorher = Object.keys(werte).map(k => [k, localStorage.getItem(k)]);
+    try {
+      Object.entries(werte).forEach(([k, wert]) => localStorage.setItem(k, JSON.stringify(wert)));
+    } catch (e) {
+      vorher.forEach(([k]) => localStorage.removeItem(k));
+      vorher.forEach(([k, alt]) => { if (alt !== null) localStorage.setItem(k, alt); });
+      throw new Error("Der Speicher auf diesem Gerät ist voll.");
+    }
+  }
   const melden = name => window.dispatchEvent(new Event(name));
   function setzen(neu) { status = neu; melden("abgleich-status"); }
 
@@ -21,34 +32,28 @@ const Abgleich = (() => {
     return g && { artikel: g.artikel || [], reihenfolge: g.reihenfolge || [] };
   }
 
-  async function artikelHolen(haushalt) {
-    const artikel = {};
-    for (let ab = 0; ; ab += SEITE) {
-      const zeilen = await Anmeldung.datenbank(
-        `shopping_items?select=id,name,qty,cat,done,pos&household_id=eq.${haushalt}&order=id&limit=${SEITE}&offset=${ab}`);
-      zeilen.forEach(({ id, ...a }) => { artikel[id] = a; });
-      if (zeilen.length < SEITE) return artikel;
+  // Supabase gibt höchstens 1000 Zeilen auf einmal heraus, deshalb seitenweise holen
+  async function alleZeilen(pfad) {
+    const alle = [];
+    for (;;) {
+      const zeilen = await Anmeldung.datenbank(`${pfad}&order=id&limit=${SEITE}&offset=${alle.length}`);
+      alle.push(...zeilen);
+      if (zeilen.length < SEITE) return alle;
     }
   }
+  const inListe = ids => encodeURIComponent(ids.map(id => `"${id.replace(/["\\]/g, "\\$&")}"`).join(","));
 
-  async function abgleichen() {
-    const sitzung = Anmeldung.sitzung();
-    if (!sitzung) return setzen({ art: "bereit" });
-
-    const mitglied = await Anmeldung.datenbank(`household_members?select=household_id&user_id=eq.${sitzung.nutzer}`);
-    if (!mitglied.length) return setzen({ art: "kein-haushalt" });
-    const haushalt = mitglied[0].household_id;
-
-    const [artikel, kategorien] = await Promise.all([
-      artikelHolen(haushalt),
+  // ---------- Teil 1: Einkaufsliste ----------
+  async function listeAbgleichen(haushalt, nochGueltig) {
+    const [zeilen, kategorien] = await Promise.all([
+      alleZeilen(`shopping_items?select=id,name,qty,cat,done,pos&household_id=eq.${haushalt}`),
       Anmeldung.datenbank(`shopping_categories?select=names&household_id=eq.${haushalt}`),
     ]);
+    const artikel = Object.fromEntries(zeilen.map(({ id, ...a }) => [id, a]));
     const fern = { artikel, reihenfolge: kategorien.length ? kategorien[0].names : null };
 
     // Ab hier bis zum Hochladen ohne Pause, damit keine Eingabe dazwischenkommt
-    if (beschaeftigt()) { nochmal = true; return; }
-    const jetzt = Anmeldung.sitzung();
-    if (!jetzt || jetzt.nutzer !== sitzung.nutzer) return setzen({ art: "bereit" });
+    if (!nochGueltig()) return;
     const lokal = listeLesen();
     let basis = lesen(BASIS);
     // Anderer Haushalt oder Liste auf dem Gerät verloren: wie beim ersten Mal, nie als "alles gelöscht" deuten
@@ -57,24 +62,44 @@ const Abgleich = (() => {
     const vorher = lokal || { artikel: [], reihenfolge: [] };
     const e = Zusammenfuehren(vorher, basis, fern);
     const geaendert = !lokal || JSON.stringify(e.liste) !== JSON.stringify(vorher);
-    // Erst die Basis, dann die Liste. Was noch nicht hochgeladen ist, bleibt so als Unterschied erkennbar.
-    schreiben(BASIS, { haushalt, ...fern, reihenfolge: fern.reihenfolge || [] });
-    if (geaendert) { schreiben(LISTE, e.liste); melden("liste-abgeglichen"); }
+    // Als Basis gilt der geholte Stand. Was noch nicht hochgeladen ist, bleibt so als Unterschied erkennbar.
+    gemeinsamSchreiben({
+      [BASIS]: { haushalt, ...fern, reihenfolge: fern.reihenfolge || [] },
+      ...(geaendert && { [LISTE]: e.liste }),
+    });
+    if (geaendert) melden("liste-abgeglichen");
 
     if (e.hochladen.length) {
       await Anmeldung.datenbank("shopping_items?on_conflict=household_id,id", "POST",
         e.hochladen.map(id => ({ household_id: haushalt, id, ...e.stand.artikel[id] })));
     }
     for (let i = 0; i < e.loeschen.length; i += 50) {
-      const ids = e.loeschen.slice(i, i + 50).map(id => `"${id.replace(/["\\]/g, "\\$&")}"`).join(",");
-      await Anmeldung.datenbank(`shopping_items?household_id=eq.${haushalt}&id=in.(${encodeURIComponent(ids)})`, "DELETE");
+      await Anmeldung.datenbank(`shopping_items?household_id=eq.${haushalt}&id=in.(${inListe(e.loeschen.slice(i, i + 50))})`, "DELETE");
     }
     if (e.reihenfolgeNeu) {
       await Anmeldung.datenbank("shopping_categories?on_conflict=household_id", "POST",
         [{ household_id: haushalt, names: e.stand.reihenfolge }]);
     }
-    schreiben(BASIS, { haushalt, ...e.stand });
-    setzen({ art: "ok", um: Date.now() });
+    gemeinsamSchreiben({ [BASIS]: { haushalt, ...e.stand } });
+  }
+
+  // Weitere Teile (Rezepte und Essensplan) melden sich mit Abgleich.teil(…) an
+  const teile = [listeAbgleichen];
+
+  async function abgleichen() {
+    const sitzung = Anmeldung.sitzung();
+    if (!sitzung) return setzen({ art: "bereit" });
+    const mitglied = await Anmeldung.datenbank(`household_members?select=household_id&user_id=eq.${sitzung.nutzer}`);
+    if (!mitglied.length) return setzen({ art: "kein-haushalt" });
+
+    // Darf jetzt etwas ausgetauscht werden? Nicht, wenn gerade gezogen wird oder sich das Konto geändert hat
+    const nochGueltig = () => {
+      if (beschaeftigt()) { nochmal = true; return false; }
+      const s = Anmeldung.sitzung();
+      return !!s && s.nutzer === sitzung.nutzer;
+    };
+    for (const teil of teile) await teil(mitglied[0].household_id, nochGueltig);
+    setzen(Anmeldung.sitzung() ? { art: "ok", um: Date.now() } : { art: "bereit" });
   }
 
   async function jetzt() {
@@ -120,5 +145,9 @@ const Abgleich = (() => {
     return "";
   }
 
-  return { starten, jetzt, bald, text, status: () => status };
+  return {
+    starten, jetzt, bald, text, status: () => status,
+    teil: f => teile.push(f),
+    werkzeug: { lesen, gemeinsamSchreiben, alleZeilen, inListe, melden },
+  };
 })();

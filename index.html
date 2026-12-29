@@ -161,6 +161,9 @@
 <script src="teilen/anmeldung.js"></script>
 <script src="teilen/zusammenfuehren.js"></script>
 <script src="teilen/abgleich.js"></script>
+<script src="rezepte/fotos.js"></script>
+<script src="teilen/kueche.js"></script>
+<script src="teilen/kueche-abgleich.js"></script>
 <script>
   // Alle Teile der App teilen sich den Speicher im Browser.
   const lesen = schluessel => { try { return JSON.parse(localStorage.getItem(schluessel)); } catch (e) { return null; } };
@@ -246,8 +249,9 @@
   window.addEventListener("pageshow", aktualisieren);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { aktualisieren(); freigabenHolen(); } });
 
-  // Gemeinsame Liste (nur mit Anmeldung)
+  // Gemeinsamer Haushalt (nur mit Anmeldung)
   window.addEventListener("liste-abgeglichen", aktualisieren);
+  window.addEventListener("kueche-abgeglichen", aktualisieren);
   window.addEventListener("abgleich-status", aktualisieren);
   Abgleich.starten();
 

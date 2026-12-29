@@ -161,6 +161,12 @@
   </div>
 </div>
 
+<script src="../teilen/anmeldung.js"></script>
+<script src="../teilen/zusammenfuehren.js"></script>
+<script src="../teilen/abgleich.js"></script>
+<script src="../rezepte/fotos.js"></script>
+<script src="../teilen/kueche.js"></script>
+<script src="../teilen/kueche-abgleich.js"></script>
 <script>
   // ---------- Daten ----------
   // Der Plan liegt im selben Gerätespeicher wie Einkaufsliste und Rezepte.
@@ -209,6 +215,7 @@
       if (!(e.text || "").trim() && !(e.rezepte || []).length) delete plan[k];
     }
     try { localStorage.setItem(PLAN, JSON.stringify(plan)); } catch (e) {}
+    Abgleich.bald();   // mit Anmeldung: gleich an den gemeinsamen Plan weitergeben
   }
   const eintrag = k => (plan[k] = plan[k] || { text: "", rezepte: [] });
   const rezeptVon = id => rezepte.find(r => String(r.id) === String(id));
@@ -355,6 +362,30 @@
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && !document.activeElement.matches("textarea")) { laden(); zeichnen(); }
   });
+
+  // ---------- Gemeinsamer Plan (nur mit Anmeldung) ----------
+  // Neuer Stand von den anderen: alles neu zeichnen, nur das Feld, in dem gerade getippt wird, bleibt stehen.
+  function neuerStand() {
+    laden();
+    const feld = document.activeElement;
+    const offen = feld && feld.matches(".tag textarea") ? feld.closest(".tag") : null;
+    if (!offen) return zeichnen();
+    SCHLUESSEL.forEach((k, i) => {
+      const karte = $("tag-" + k), neu = tagKarte(i);
+      if (karte === offen) {
+        karte.querySelector(".gerichte").replaceWith(neu.querySelector(".gerichte"));
+        const text = (plan[k] && plan[k].text) || "";
+        if (feld.value !== text) feld.value = text;
+      } else karte.replaceWith(neu);
+      passendeHoehe($("tag-" + k).querySelector("textarea"));
+    });
+  }
+  let schreibt = false;   // mitten in einer Eingabe (z. B. Umlaut oder Vorschlag) nichts austauschen
+  document.addEventListener("compositionstart", () => { schreibt = true; });
+  document.addEventListener("compositionend", () => { schreibt = false; });
+  window.addEventListener("kueche-abgeglichen", neuerStand);
+  window.addEventListener("storage", e => { if (e.key === PLAN || e.key === REZEPTE) neuerStand(); });
+  Abgleich.starten({ beschaeftigt: () => schreibt });
 
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     navigator.serviceWorker.register("../sw.js").catch(() => {});

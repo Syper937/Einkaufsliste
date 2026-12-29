@@ -26,14 +26,17 @@ Eine vierte Kachel **Syper-Learning** erscheint nur bei Konten, die dafür freig
 - Mit Anmeldung ist es eine **gemeinsame Liste** für den Haushalt (siehe unten)
 - Funktioniert nach dem ersten Öffnen auch offline
 
-## Gemeinsame Liste
+## Gemeinsamer Haushalt
+Mit Anmeldung teilen sich alle im Haushalt **Einkaufsliste, Rezepte mit Fotos und Essensplan**.
 - Anmelden über das Konto-Symbol auf der Startseite (E-Mail und Passwort). Konten und Haushalte werden im Supabase-Dashboard angelegt, siehe `supabase/einkaufsliste.sql`
 - Auf der Kontoseite lässt sich das Passwort ändern oder per E-Mail zurücksetzen. Dafür muss die Adresse der Kontoseite in Supabase unter Authentication → URL Configuration → Redirect URLs stehen
 - Änderungen gehen sofort in die gemeinsame Liste, neue Einträge der anderen erscheinen nach wenigen Sekunden
 - Ohne Internet geht alles weiter und wird später abgeglichen
 - Übertragen werden nur Änderungen. Ändern zwei Personen dasselbe Feld eines Artikels, gilt der Stand, der zuletzt abgeglichen wurde. Löschen gewinnt immer
 - Beim ersten Anmelden wird die Liste vom Gerät mit der gemeinsamen zusammengeführt, gleiche Artikel stehen nur einmal da
-- Rezepte und Essensplan werden nicht geteilt
+- **Rezepte:** Ändert jemand ein Rezept, das gleichzeitig gelöscht wird, bleibt es erhalten. Das unveränderte Beispielrezept wird nicht geteilt. Gibt es ein Rezept beim ersten Anmelden in zwei Fassungen, bleiben beide
+- **Essensplan:** Beim ersten Anmelden werden beide Pläne zusammengeschrieben, danach gilt je Tag die letzte Änderung
+- **Fotos** liegen in einem geschützten Speicher bei Supabase (`rezeptfotos`) und werden auf jedes Gerät geladen
 
 ## Rezeptbuch
 Auf der Startseite die Kachel **„Rezepte“** antippen. Das Rezeptbuch hat bewusst ein schlichtes, klares Design – der Notizblock-Look bleibt der Einkaufsliste vorbehalten.
@@ -51,7 +54,7 @@ Auf der Startseite die Kachel **„Rezepte“** antippen. Das Rezeptbuch hat bew
 - **Instagram:** Knopf „aus Zwischenablage“ legt sofort ein neues Rezept aus kopiertem Text an. Anleitung für einen iPhone-Kurzbefehl, der Beschreibung und Link zusammen kopiert, steht in der App unter „So holst du Rezepte aus Instagram“
 - Suchfeld über den Rezepten findet Titel, Zutaten und Zubereitung („kase“ findet auch „Käse“)
 - Zutaten, die schon als erledigt auf der Einkaufsliste stehen, werden wieder auf offen gesetzt statt doppelt eingetragen (gilt auch beim Eintippen in der Einkaufsliste)
-- Alle Teile (Liste, Rezepte, Essensplan) teilen sich den Speicher im Browser. Rezepte, Fotos und Essensplan verlassen das Gerät nicht
+- Alle Teile (Liste, Rezepte, Essensplan) teilen sich den Speicher im Browser. Ohne Anmeldung verlässt nichts das Gerät
 
 ## Auf dem iPhone als App
 In Safari öffnen → Teilen-Symbol → **„Zum Home-Bildschirm“**.
@@ -72,8 +75,11 @@ Wichtig: Die App immer über das Symbol auf dem Home-Bildschirm öffnen. Safari 
 | `konto/index.html` | An- und Abmelden, Passwort ändern und zurücksetzen |
 | `teilen/anmeldung.js` | Anmeldung bei Supabase und Zugriff auf die Datenbank |
 | `teilen/zusammenfuehren.js` | Regeln, wie Gerät und gemeinsame Liste zusammengeführt werden |
-| `teilen/abgleich.js` | Holt und sendet Änderungen |
-| `supabase/einkaufsliste.sql` | Tabellen und Zugriffsregeln der gemeinsamen Liste |
+| `teilen/abgleich.js` | Holt und sendet Änderungen, enthält den Abgleich der Einkaufsliste |
+| `teilen/kueche.js` | Regeln für Rezepte und Essensplan |
+| `teilen/kueche-abgleich.js` | Abgleich von Rezepten, Fotos und Essensplan |
+| `supabase/einkaufsliste.sql` | Tabellen und Zugriffsregeln der Einkaufsliste |
+| `supabase/kueche.sql` | Tabellen, Fotospeicher und Zugriffsregeln für Rezepte und Essensplan |
 | `schrift.woff` | Die Handschrift (Einkaufsliste und ihre Kachel) |
 | `manifest.webmanifest` | Name und Symbol für den Home-Bildschirm |
 | `sw.js` | Speichert die App zwischen, damit sie offline startet |

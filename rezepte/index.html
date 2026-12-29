@@ -498,6 +498,8 @@
 <script src="../teilen/abgleich.js"></script>
 <script src="erkennen.js"></script>
 <script src="fotos.js"></script>
+<script src="../teilen/kueche.js"></script>
+<script src="../teilen/kueche-abgleich.js"></script>
 <script src="bildtext.js"></script>
 <script>
   // ---------- Daten ----------
@@ -516,8 +518,16 @@
   } catch (e) { rezepte = [beispiel()]; }
 
   function speichern() {
-    try { localStorage.setItem(REZEPTE, JSON.stringify({ rezepte })); return true; }
+    try { localStorage.setItem(REZEPTE, JSON.stringify({ rezepte })); Abgleich.bald(); return true; }
     catch (e) { toast("Speichern hat nicht geklappt – der Speicher ist voll."); return false; }
+  }
+
+  // Vor jeder Änderung den neuesten Stand holen: Der Abgleich oder eine andere Seite kann ihn ausgetauscht haben
+  function neuLaden() {
+    try {
+      const g = JSON.parse(localStorage.getItem(REZEPTE));
+      if (g && Array.isArray(g.rezepte)) rezepte = g.rezepte;
+    } catch (e) {}
   }
 
   function beispiel() {
@@ -860,10 +870,11 @@
     const r = aktuell;
     const fotos = (r.fotos || []).length;
     const ok = await frage("Rezept löschen?",
-      `„${r.titel}“${fotos ? " und " + mehrzahl(fotos, "Foto", "Fotos") : ""} werden gelöscht. Das lässt sich nicht rückgängig machen.`,
+      `„${r.titel}“${fotos ? " und " + mehrzahl(fotos, "Foto", "Fotos") : ""} werden gelöscht${Anmeldung.sitzung() ? ", auch bei den anderen im Haushalt" : ""}. Das lässt sich nicht rückgängig machen.`,
       { gefahr: true });
     if (!ok) return;
-    rezepte = rezepte.filter(x => x !== r);
+    neuLaden();
+    rezepte = rezepte.filter(x => String(x.id) !== String(r.id));
     speichern();
     Fotos.loeschen(r.fotos).catch(() => {});
     location.hash = "";
@@ -1174,8 +1185,14 @@
     }
     knoepfe.forEach(k => k.disabled = false);
 
+    neuLaden();
     let r = inBearbeitung;
-    if (r) { Object.assign(r, daten); delete r.beispiel; aktuell = null; }   // Portionen in der Ansicht neu setzen
+    if (r) {
+      const id = r.id;
+      r = finde(id);
+      if (!r) { r = { id }; rezepte.push(r); }   // inzwischen woanders gelöscht: die Änderung zählt
+      Object.assign(r, daten); delete r.beispiel; aktuell = null;   // Portionen in der Ansicht neu setzen
+    }
     else { r = { id: neueId(), ...daten }; rezepte.push(r); $("i-text").value = ""; }
     speichern();
     formularOffen = false;
@@ -1248,8 +1265,7 @@
     toast("Sicherung wird geladen …");
     // Das unveränderte Beispielrezept nicht doppelt haben, wenn die Sicherung es auch enthält
     const titelInSicherung = new Set(daten.rezepte.map(r => String(r.titel || "").toLowerCase()));
-    rezepte = rezepte.filter(r => !(r.beispiel && titelInSicherung.has(r.titel.toLowerCase())));
-    const fotos = daten.fotos || {};
+    const fotos = daten.fotos || {}, geladen = [];
     for (const roh of daten.rezepte) {
       const r = {
         id: roh.id || neueId(),
@@ -1264,6 +1280,12 @@
         if (!fotos[id]) continue;
         try { await Fotos.ausText(id, fotos[id]); r.fotos.push(id); } catch (e) {}
       }
+      geladen.push(r);
+    }
+    // Erst wenn alle Fotos gespeichert sind, das Rezeptbuch in einem Rutsch ändern
+    neuLaden();
+    rezepte = rezepte.filter(r => !(r.beispiel && titelInSicherung.has(r.titel.toLowerCase())));
+    for (const r of geladen) {
       const alt = finde(r.id);
       if (alt) {
         const weg = (alt.fotos || []).filter(id => !r.fotos.includes(id));
@@ -1278,13 +1300,31 @@
   });
 
   // Zurück aus der Einkaufsliste: anzeigen, was inzwischen schon draufsteht
-  window.addEventListener("pageshow", e => { if (e.persisted) zeigen(); });
+  window.addEventListener("pageshow", e => { if (e.persisted) { neuLaden(); zeigen(); } });
+
+  // ---------- Gemeinsames Rezeptbuch (nur mit Anmeldung) ----------
+  function neuerStand() {
+    neuLaden();
+    if (!$("uebersicht").hidden) listeZeichnen();
+    else if (!$("ansicht").hidden && aktuell) {
+      const alt = aktuell, neu = finde(alt.id);
+      if (!neu) { location.hash = ""; toast(`„${alt.titel}“ wurde gelöscht`); return; }
+      if (Kueche.gleich(neu, alt)) aktuell = neu;                       // unverändert: Portionen und Haken behalten
+      else { const p = portionen; ansicht(neu); if (neu.portionen === alt.portionen) { portionen = p; zutatenZeichnen(); } }
+    }
+  }
+  window.addEventListener("kueche-abgeglichen", neuerStand);
+  window.addEventListener("storage", e => { if (e.key === REZEPTE) neuerStand(); });
+  window.addEventListener("fotos-geladen", () => {
+    if (!$("uebersicht").hidden) listeZeichnen();
+    else if (!$("ansicht").hidden && aktuell && $("lupe").hidden) fotosZeigen(aktuell);
+  });
 
   speichern();   // Beispielrezept gleich sichern
   zeigen();
 
   // ---------- Offline-Betrieb ----------
-  Abgleich.starten();   // gemeinsame Einkaufsliste (nur mit Anmeldung)
+  Abgleich.starten();   // gemeinsamer Haushalt (nur mit Anmeldung)
 
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     navigator.serviceWorker.register("../sw.js").catch(() => {});

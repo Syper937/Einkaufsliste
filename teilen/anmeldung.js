@@ -114,5 +114,23 @@ const Anmeldung = (() => {
     return methode === "GET" ? antwort.json() : null;
   }
 
-  return { sitzung, anmelden, abmelden, passwortVergessen, passwortNeu, passwortAendern, datenbank };
+  /** Anfrage an den Dateispeicher (Rezeptfotos) */
+  async function speicher(pfad, methode = "GET", inhalt) {
+    const t = await token();
+    if (!t) throw new Error("Nicht angemeldet");
+    const datei = inhalt instanceof Blob;
+    const antwort = await fetch(`${URL_BASIS}/storage/v1/object/${pfad}`, {
+      method: methode,
+      headers: {
+        apikey: SCHLUESSEL, Authorization: `Bearer ${t}`,
+        ...(inhalt && { "Content-Type": datei ? "image/jpeg" : "application/json" }),
+        ...(datei && { "x-upsert": "true" }),
+      },
+      body: datei ? inhalt : inhalt && JSON.stringify(inhalt),
+    });
+    if (!antwort.ok) throw new Error(`Der Fotospeicher meldet einen Fehler (${antwort.status})`);
+    return antwort;
+  }
+
+  return { sitzung, anmelden, abmelden, passwortVergessen, passwortNeu, passwortAendern, datenbank, speicher };
 })();

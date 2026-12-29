@@ -79,6 +79,17 @@
       return aktion("readonly", s => s.get(id));
     },
 
+    // Welche Fotos liegen auf diesem Gerät?
+    async kennungen() {
+      return aktion("readonly", s => s.getAllKeys());
+    },
+
+    // Foto aus der gemeinsamen Ablage übernehmen (es ist schon verkleinert, nur die Miniatur fehlt)
+    async ausDatei(id, blob) {
+      const img = await bildLaden(blob);
+      return Fotos.speichern({ gross: blob, mini: await aufCanvas(img, 200, 0.75) }, id);
+    },
+
     // Adresse für <img src="…">, groesse = "gross" oder "mini"
     async url(id, groesse = "mini") {
       const schluessel = id + "|" + groesse;
