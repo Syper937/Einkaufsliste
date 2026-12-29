@@ -48,6 +48,16 @@
   .datum { color: var(--text2); font-size: 15px; margin: 8px 0 0; }
   h1 { font-size: 32px; line-height: 1.15; margin: 2px 0 20px; letter-spacing: -.01em; }
 
+  /* Konto-Symbol oben rechts */
+  .kopf { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .konto {
+    flex: none; width: 44px; height: 44px; margin-top: 8px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--karte); color: var(--text2); box-shadow: var(--schatten); text-decoration: none;
+  }
+  .konto svg { width: 24px; height: 24px; }
+  .konto.an { background: var(--gruen-hell); color: var(--gruen); }
+
   /* ---------- Kacheln ---------- */
   .kacheln {
     display: grid; gap: 12px;
@@ -104,8 +114,15 @@
 </head>
 <body>
 <main class="app">
-  <p class="datum" id="datum"></p>
-  <h1>Was steht an?</h1>
+  <header class="kopf">
+    <div>
+      <p class="datum" id="datum"></p>
+      <h1>Was steht an?</h1>
+    </div>
+    <a class="konto" id="konto" href="konto/index.html" aria-label="Konto">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+    </a>
+  </header>
 
   <nav class="kacheln">
     <a class="kachel liste" href="liste/index.html">
@@ -129,6 +146,9 @@
   </nav>
 </main>
 
+<script src="teilen/anmeldung.js"></script>
+<script src="teilen/zusammenfuehren.js"></script>
+<script src="teilen/abgleich.js"></script>
 <script>
   // Alle Teile der App teilen sich den Speicher im Browser.
   const lesen = schluessel => { try { return JSON.parse(localStorage.getItem(schluessel)); } catch (e) { return null; } };
@@ -138,6 +158,10 @@
     const heute = new Date();
     document.getElementById("datum").textContent =
       heute.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
+
+    const angemeldet = !!Anmeldung.sitzung();
+    document.getElementById("konto").classList.toggle("an", angemeldet);
+    document.getElementById("konto").setAttribute("aria-label", angemeldet ? "Konto (angemeldet)" : "Anmelden");
 
     // 1: Einkaufsliste – wie viel ist noch offen?
     const l = lesen("einkaufsliste");
@@ -186,6 +210,11 @@
   // Beim Zurückkommen aus einem Teil der App die Zahlen frisch anzeigen
   window.addEventListener("pageshow", aktualisieren);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) aktualisieren(); });
+
+  // Gemeinsame Liste (nur mit Anmeldung)
+  window.addEventListener("liste-abgeglichen", aktualisieren);
+  window.addEventListener("abgleich-status", aktualisieren);
+  Abgleich.starten();
 
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     navigator.serviceWorker.register("sw.js").catch(() => {});

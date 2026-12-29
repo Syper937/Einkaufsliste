@@ -493,6 +493,9 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="../teilen/anmeldung.js"></script>
+<script src="../teilen/zusammenfuehren.js"></script>
+<script src="../teilen/abgleich.js"></script>
 <script src="erkennen.js"></script>
 <script src="fotos.js"></script>
 <script src="bildtext.js"></script>
@@ -840,6 +843,7 @@
       neu++;
     });
     try { localStorage.setItem(LISTE, JSON.stringify(liste)); } catch (e) {}
+    Abgleich.bald();   // mit Anmeldung: gleich an die gemeinsame Liste weitergeben
     zutatenZeichnen();
     $("meldung").innerHTML = "";
     const teile = [];
@@ -1280,6 +1284,8 @@
   zeigen();
 
   // ---------- Offline-Betrieb ----------
+  Abgleich.starten();   // gemeinsame Einkaufsliste (nur mit Anmeldung)
+
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     navigator.serviceWorker.register("../sw.js").catch(() => {});
   }

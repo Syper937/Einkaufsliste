@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Konto</title>
+<!-- An- und Abmelden für die gemeinsame Einkaufsliste -->
+<meta name="theme-color" content="#f4f2ee">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Einkauf">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<style>
+  :root { --hg: #f4f2ee; --karte: #fff; --text: #1d1d1f; --text2: #6e6c69; --linie: #d5d0c7; --gruen: #277a45; --rot: #b93a2a; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--hg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 17px; line-height: 1.45; -webkit-text-size-adjust: 100%;
+    padding: max(24px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom));
+  }
+  main { max-width: 480px; margin: 0 auto; }
+  .zurueck { display: inline-block; padding: 10px 0; color: var(--gruen); font-weight: 600; text-decoration: none; }
+  h1 { font-size: 32px; line-height: 1.15; margin: 6px 0 16px; letter-spacing: -.01em; }
+  .karte { background: var(--karte); border-radius: 20px; padding: 20px; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 2px 8px rgba(0,0,0,.05); }
+  .karte p { margin: 0 0 16px; }
+  .leise { color: var(--text2); font-size: 15px; }
+  label { display: block; font-weight: 600; font-size: 15px; margin-bottom: 14px; }
+  input { display: block; width: 100%; font: inherit; font-size: 17px; margin-top: 4px; padding: 11px 12px; border: 1px solid var(--linie); border-radius: 12px; background: #fff; color: var(--text); }
+  input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--gruen); outline-offset: 2px; }
+  button { font: inherit; font-weight: 600; width: 100%; min-height: 48px; border-radius: 12px; border: 0; background: var(--gruen); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .6; }
+  button.ruhig { background: transparent; color: var(--rot); border: 1px solid var(--linie); }
+  .fehler { color: var(--rot); }
+  .email { font-weight: 600; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main>
+  <a class="zurueck" href="../index.html">‹ Start</a>
+  <h1>Konto</h1>
+
+  <form class="karte" id="anmelden" hidden>
+    <p>Melde dich an, um die Einkaufsliste gemeinsam zu benutzen. Ohne Anmeldung bleibt sie nur auf diesem Gerät.</p>
+    <label>E-Mail<input id="email" type="email" autocomplete="username" required></label>
+    <label>Passwort<input id="passwort" type="password" autocomplete="current-password" required></label>
+    <p class="fehler" id="fehler" role="alert" hidden></p>
+    <button id="los">Anmelden</button>
+  </form>
+
+  <section class="karte" id="angemeldet" hidden>
+    <p>Angemeldet als <span class="email" id="wer"></span></p>
+    <p id="stand" role="status"></p>
+    <p class="leise">Geteilt wird nur die Einkaufsliste. Rezepte und Essensplan bleiben auf diesem Gerät.</p>
+    <button class="ruhig" id="abmelden">Abmelden</button>
+  </section>
+</main>
+
+<script src="../teilen/anmeldung.js"></script>
+<script src="../teilen/zusammenfuehren.js"></script>
+<script src="../teilen/abgleich.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+
+  function zeichnen() {
+    const s = Anmeldung.sitzung();
+    $("anmelden").hidden = !!s;
+    $("angemeldet").hidden = !s;
+    if (!s) return;
+    $("wer").textContent = s.email;
+    const st = Abgleich.status();
+    $("stand").textContent = {
+      ok: `Die Einkaufsliste ist abgeglichen (${new Date(st.um).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr).`,
+      offline: "Keine Verbindung. Änderungen werden später abgeglichen.",
+      "kein-haushalt": "Dieses Konto gehört noch zu keinem Haushalt. Die Liste wird deshalb nicht geteilt.",
+      fehler: `Der Abgleich hat nicht geklappt. ${st.text || ""}`,
+    }[st.art] || "Wird abgeglichen …";
+  }
+
+  $("anmelden").addEventListener("submit", async e => {
+    e.preventDefault();
+    $("fehler").hidden = true;
+    $("los").disabled = true; $("los").textContent = "Einen Moment …";
+    const fehler = await Anmeldung.anmelden($("email").value.trim(), $("passwort").value);
+    $("los").disabled = false; $("los").textContent = "Anmelden";
+    if (fehler) { $("fehler").textContent = fehler; $("fehler").hidden = false; return; }
+    $("passwort").value = "";
+    zeichnen();
+    Abgleich.jetzt();
+  });
+
+  $("abmelden").addEventListener("click", () => {
+    if (!confirm("Auf diesem Gerät abmelden? Die Liste bleibt hier gespeichert, wird aber nicht mehr geteilt.")) return;
+    Anmeldung.abmelden();
+    zeichnen();
+  });
+
+  window.addEventListener("abgleich-status", zeichnen);
+  zeichnen();
+  Abgleich.starten();
+</script>
+</body>
+</html>

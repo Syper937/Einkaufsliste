@@ -80,6 +80,9 @@
   }
   .summe { margin: 0; color: var(--tinte-hell); font-size: 22px; height: var(--zeile); }
 
+  .summe { display: flex; gap: 14px; justify-content: space-between; white-space: nowrap; }
+  .summe .geteilt { overflow: hidden; text-overflow: ellipsis; }
+
   /* ---------- Eingabezeile ---------- */
   form {
     display: grid;
@@ -241,7 +244,7 @@
   <div class="seite">
     <a class="umschalter" href="../index.html">‹ Start</a>
     <h1>Einkaufsliste</h1>
-    <p class="summe" id="summe"></p>
+    <p class="summe"><span id="summe"></span><span class="geteilt" id="geteilt" role="status"></span></p>
 
     <form id="eingabe">
       <input id="name" placeholder="Artikel" autocomplete="off" required>
@@ -270,6 +273,9 @@
   </div>
 </div>
 
+<script src="../teilen/anmeldung.js"></script>
+<script src="../teilen/zusammenfuehren.js"></script>
+<script src="../teilen/abgleich.js"></script>
 <script>
   // ---------- Daten laden und speichern (bleiben im Browser erhalten) ----------
   const SPEICHER = "einkaufsliste";
@@ -298,6 +304,7 @@
 
   function speichern() {
     try { localStorage.setItem(SPEICHER, JSON.stringify({ artikel, reihenfolge })); } catch (e) {}
+    Abgleich.bald();   // mit Anmeldung: gleich an die gemeinsame Liste weitergeben
   }
 
   // Kategorien in der gespeicherten Reihenfolge, neue hinten anhängen
@@ -543,6 +550,14 @@
   }
 
   zeichnen();
+
+  // ---------- Gemeinsame Liste (nur mit Anmeldung) ----------
+  window.addEventListener("liste-abgeglichen", neuLaden);
+  window.addEventListener("abgleich-status", () => {
+    const el = document.getElementById("geteilt");
+    if (el.textContent !== Abgleich.text()) el.textContent = Abgleich.text();
+  });
+  Abgleich.starten({ beschaeftigt: () => !!zug });   // während des Ziehens nichts austauschen
 
   // ---------- Offline-Betrieb (nur auf der GitHub-Seite, nicht als lokale Datei) ----------
   if ("serviceWorker" in navigator && location.protocol === "https:") {
