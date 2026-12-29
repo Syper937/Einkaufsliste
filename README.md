@@ -15,6 +15,8 @@ Die App startet mit drei Kacheln: **Einkaufsliste**, **Rezepte** und **Essenspla
 - Ältere Einträge, die noch nach Datum gespeichert waren, werden einmalig übernommen: die der aktuellen Woche landen auf den passenden Wochentagen, alle alten bleiben unter `essensplan-alt` im Speicher
 - Alles wird sofort gespeichert
 
+Eine vierte Kachel **Syper-Learning** erscheint nur bei Konten, die dafür freigegeben sind (Supabase-Tabelle `app_access`).
+
 ## Einkaufsliste – Funktionen
 - Artikel mit Kategorie und Menge eintragen (grüner Knopf „hinzufügen“), abhaken, mit der roten Mülltonne löschen
 - Erledigte Artikel lassen sich mit dem Kreispfeil ↺ wieder auf „offen“ setzen

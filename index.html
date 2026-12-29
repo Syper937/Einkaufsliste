@@ -98,6 +98,12 @@
   /* 3: Essensplan – über die ganze Breite */
   .kachel.plan { grid-column: 1 / -1; min-height: 140px; }
   .kachel.plan .symbol { background: var(--orange-hell); color: var(--orange); }
+
+  /* 4: Syper-Learning – nur für freigegebene Konten, über die ganze Breite */
+  .kachel.syper { grid-column: 1 / -1; min-height: 140px; }
+  .kachel.syper[hidden] { display: none; }
+  .kachel.syper .symbol { background: #e6e9f4; color: #1f2e5c; }
+
   .woche { display: flex; gap: 6px; position: absolute; top: 22px; right: 16px; }
   .woche span {
     width: 26px; height: 26px; border-radius: 50%;
@@ -143,6 +149,12 @@
       <span class="titel">Essensplan</span>
       <span class="info" id="info-plan">&nbsp;</span>
     </a>
+
+    <a class="kachel syper" id="syper" href="https://syper-learning.vercel.app/" hidden>
+      <span class="symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="15" height="13" rx="2"/><path d="M7 4h12a2 2 0 0 1 2 2v10"/><path d="M3 11h15M7 15h6"/></svg></span>
+      <span class="titel">Syper-Learning</span>
+      <span class="info">Karteikarten lernen</span>
+    </a>
   </nav>
 </main>
 
@@ -162,6 +174,9 @@
     const angemeldet = !!Anmeldung.sitzung();
     document.getElementById("konto").classList.toggle("an", angemeldet);
     document.getElementById("konto").setAttribute("aria-label", angemeldet ? "Konto (angemeldet)" : "Anmelden");
+
+    // 4: Syper-Learning – nur zeigen, wenn dieses Konto freigegeben ist
+    document.getElementById("syper").hidden = !freigegeben("syper-learning");
 
     // 1: Einkaufsliste – wie viel ist noch offen?
     const l = lesen("einkaufsliste");
@@ -206,10 +221,30 @@
     });
   }
 
+  // ---------- Freigaben ----------
+  // Welche weiteren Apps darf das Konto sehen? Steht in der Supabase-Tabelle app_access.
+  // Das Ergebnis wird je Konto gemerkt, damit die Kachel sofort und auch offline da ist.
+  // Hier geht es nur um die Anzeige: Syper-Learning prüft die Freigabe selbst noch einmal.
+  const FREIGABEN = "einkaufsliste-freigaben";
+  function freigegeben(app) {
+    const s = Anmeldung.sitzung(), f = lesen(FREIGABEN);
+    return !!s && !!f && f.nutzer === s.nutzer && f.apps.includes(app);
+  }
+  async function freigabenHolen() {
+    const s = Anmeldung.sitzung();
+    if (!s) return;
+    try {
+      const zeilen = await Anmeldung.datenbank(`app_access?select=app&user_id=eq.${s.nutzer}`);
+      localStorage.setItem(FREIGABEN, JSON.stringify({ nutzer: s.nutzer, apps: zeilen.map(z => z.app) }));
+      aktualisieren();
+    } catch (e) {}   // ohne Netz gilt, was gemerkt ist
+  }
+
   aktualisieren();
+  freigabenHolen();
   // Beim Zurückkommen aus einem Teil der App die Zahlen frisch anzeigen
   window.addEventListener("pageshow", aktualisieren);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) aktualisieren(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { aktualisieren(); freigabenHolen(); } });
 
   // Gemeinsame Liste (nur mit Anmeldung)
   window.addEventListener("liste-abgeglichen", aktualisieren);
