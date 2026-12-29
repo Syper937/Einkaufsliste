@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gewichtsverlauf</title>
+<!-- Persönlicher Gewichtsverlauf, nur für freigegebene Konten -->
+<meta name="theme-color" content="#f4f2ee">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Einkauf">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<style>
+  /* Schlichtes Design wie im Essensplan, Violett als eigene Farbe */
+  :root {
+    --hg: #f4f2ee; --karte: #fff; --text: #1d1d1f; --text2: #6e6c69; --linie: #e7e3dc; --feld: #f7f5f1;
+    --gruen: #2e8b4f; --violett: #7a4fb5; --violett-hell: #f0eaf8; --rot: #c2402f;
+    --schatten: 0 1px 2px rgba(0,0,0,.05), 0 2px 8px rgba(0,0,0,.04);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--hg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 17px; line-height: 1.45;
+    padding: 0 max(16px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .app { max-width: 640px; margin: 0 auto; }
+  a { color: var(--gruen); text-decoration: none; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: 0; padding: 0; }
+  :focus-visible { outline: 2px solid var(--violett); outline-offset: 2px; }
+
+  .leiste {
+    position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between;
+    min-height: 52px; margin: 0 -16px; padding: env(safe-area-inset-top) 16px 0;
+    background: rgba(244,242,238,.92); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  }
+  .zurueck { font-weight: 500; }
+  h1 { font-size: 30px; line-height: 1.15; margin: 6px 0 2px; }
+
+  h2 { font-size: 19px; margin: 0 0 10px; }
+  .karte { background: var(--karte); border-radius: 16px; padding: 16px; margin-top: 12px; box-shadow: var(--schatten); }
+
+  form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .breit { grid-column: 1 / -1; }
+  label { min-width: 0; font-size: 15px; font-weight: 600; }
+  input {
+    display: block; width: 100%; min-width: 0; height: 46px; margin-top: 4px; padding: 0 12px; font-size: 17px; font-weight: 400;
+    border: 1px solid #d5d0c7; border-radius: 12px; background: #fff; -webkit-appearance: none; appearance: none; text-align: left;
+  }
+  .hinweis { margin: 0; font-size: 15px; color: var(--text2); }
+  .hinweis.fehler { color: var(--rot); }
+  .haupt { height: 48px; border-radius: 12px; background: var(--violett); color: #fff; font-weight: 600; }
+  .neben { height: 48px; border-radius: 12px; border: 1px solid #d5d0c7; background: #fff; font-weight: 600; }
+  .loeschen { height: 44px; color: var(--rot); font-weight: 600; }
+
+  /* Diagramm */
+  .diagramm { position: relative; margin: 0 -4px; }
+  .diagramm svg { display: block; touch-action: pan-y; }
+  .gitter { stroke: var(--linie); }
+  .achse { font-size: 12px; fill: var(--text2); font-variant-numeric: tabular-nums; }
+  .verlauf { fill: none; stroke: var(--violett); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .punkt { fill: var(--violett); stroke: var(--karte); stroke-width: 2; }
+  .wert { font-size: 14px; font-weight: 700; fill: var(--text); stroke: var(--karte); stroke-width: 4; paint-order: stroke; }
+  .zeiger line { stroke: #b9b3a9; }
+  .tipp {
+    position: absolute; pointer-events: none; padding: 6px 10px; border-radius: 10px; white-space: nowrap;
+    background: var(--karte); border: 1px solid var(--linie); box-shadow: var(--schatten); font-size: 13px; line-height: 1.3;
+  }
+  .tipp b { display: block; font-size: 15px; }
+  .tipp span { color: var(--text2); }
+
+  /* Alle Einträge */
+  .eintrag {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px;
+    text-align: left; border-top: 1px solid var(--linie);
+  }
+  .eintrag:first-child { border-top: 0; }
+  .eintrag b { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="leiste"><a href="../index.html" class="zurueck">‹ Start</a></header>
+  <h1>Gewichtsverlauf</h1>
+  <main id="inhalt" hidden>
+    <section class="karte">
+      <h2 id="f-kopf">Gewicht eintragen</h2>
+      <form id="form" novalidate>
+        <label>Datum<input id="f-datum" type="date"></label>
+        <label>Gewicht in kg<input id="f-kg" inputmode="decimal" maxlength="8" autocomplete="off" placeholder="z. B. 75,5" aria-describedby="f-hinweis"></label>
+        <p class="hinweis breit" id="f-hinweis" role="status" hidden></p>
+        <button type="button" class="neben" id="f-abbrechen" hidden>Abbrechen</button>
+        <button class="haupt breit" id="f-speichern">Speichern</button>
+        <button type="button" class="loeschen breit" id="f-loeschen" hidden>Eintrag löschen</button>
+      </form>
+    </section>
+    <section class="karte">
+      <h2>Verlauf in kg</h2>
+      <div class="diagramm" id="diagramm"></div>
+      <p class="hinweis" id="leer">Trage dein erstes Gewicht ein, dann erscheint hier dein Diagramm.</p>
+    </section>
+    <section class="karte" id="liste-karte">
+      <h2>Alle Einträge</h2>
+      <div id="liste"></div>
+    </section>
+  </main>
+  <p class="karte" id="gesperrt" role="status" hidden></p>
+</div>
+
+<script src="../teilen/anmeldung.js"></script>
+<script src="../teilen/freigaben.js"></script>
+<script src="../teilen/zusammenfuehren.js"></script>
+<script src="../teilen/abgleich.js"></script>
+<script src="../teilen/kueche.js"></script>
+<script src="gewicht.js"></script>
+<script src="diagramm.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  let werte = {};
+  let offen = null;   // Datum des Eintrags, der gerade geändert wird (null = neuer Eintrag)
+
+  // ---------- Diagramm und Liste zeichnen ----------
+  function zeichnen() {
+    const darf = Freigaben.darf(Gewicht.APP);
+    $("inhalt").hidden = !darf;
+    $("gesperrt").hidden = darf;
+    if (!darf) { werte = {}; $("diagramm").replaceChildren(); $("liste").replaceChildren(); formular(null); return; }
+
+    werte = Gewicht.laden();
+    const alle = Gewicht.sortiert(werte);
+    $("leer").hidden = alle.length > 0;
+    $("diagramm").hidden = $("liste-karte").hidden = !alle.length;
+    if (alle.length) Diagramm.zeichnen($("diagramm"), alle); else $("diagramm").replaceChildren();
+    $("liste").replaceChildren(...alle.reverse().map(({ datum, kg }) => {
+      const zeile = document.createElement("button");
+      zeile.type = "button";
+      zeile.className = "eintrag";
+      zeile.innerHTML = "<span></span><b></b>";
+      zeile.firstChild.textContent = Gewicht.datumText(datum);
+      zeile.lastChild.textContent = `${Gewicht.kgText(kg)} kg`;
+      zeile.setAttribute("aria-label", `${Gewicht.datumText(datum)}, ${Gewicht.kgText(kg)} kg, ändern`);
+      zeile.addEventListener("click", () => {
+        formular(datum);
+        $("f-kopf").scrollIntoView({ block: "center", behavior: "smooth" });
+        $("f-kg").focus({ preventScroll: true });
+      });
+      return zeile;
+    }));
+  }
+
+  // ---------- Eintragen und ändern ----------
+  function hinweis(text, fehler = false) {
+    $("f-hinweis").textContent = text;
+    $("f-hinweis").hidden = !text;
+    $("f-hinweis").classList.toggle("fehler", fehler);
+  }
+  function formular(datum) {
+    offen = datum;
+    $("f-kopf").textContent = datum ? "Eintrag ändern" : "Gewicht eintragen";
+    $("f-datum").max = Gewicht.heute();
+    $("f-datum").value = datum || Gewicht.heute();
+    $("f-kg").value = datum ? Gewicht.kgText(werte[datum]) : "";
+    $("f-abbrechen").hidden = $("f-loeschen").hidden = !datum;
+    $("f-speichern").classList.toggle("breit", !datum);
+    hinweis("");
+  }
+  // Je Tag gibt es einen Wert: vorher sagen, wenn einer ersetzt würde
+  function belegt() {
+    const datum = $("f-datum").value, kg = Gewicht.laden()[datum];
+    hinweis(kg && datum !== offen ? `Für diesen Tag sind schon ${Gewicht.kgText(kg)} kg eingetragen. Speichern ersetzt den Wert.` : "");
+  }
+  $("f-datum").addEventListener("change", belegt);
+  $("f-kg").addEventListener("input", belegt);
+
+  $("form").addEventListener("submit", ev => {
+    ev.preventDefault();
+    const datum = $("f-datum").value, kg = Gewicht.zahl($("f-kg").value);
+    if (!datum) { hinweis("Bitte wähle ein Datum.", true); $("f-datum").focus(); return; }
+    if (datum > Gewicht.heute()) { hinweis("Das Datum liegt in der Zukunft.", true); $("f-datum").focus(); return; }
+    if (kg === null) { hinweis("Bitte gib ein Gewicht zwischen 20 und 400 kg ein, zum Beispiel 75,5.", true); $("f-kg").focus(); return; }
+    const neu = Gewicht.laden();   // immer frisch, der Abgleich kann etwas geändert haben
+    if (offen) delete neu[offen];
+    neu[datum] = kg;
+    if (fertig(neu)) hinweis(`Gespeichert: ${Gewicht.kgText(kg)} kg am ${Gewicht.datumText(datum)}.`);
+  });
+  $("f-loeschen").addEventListener("click", () => {
+    if (!confirm(`Eintrag vom ${Gewicht.datumText(offen)} löschen?`)) return;
+    const neu = Gewicht.laden();
+    delete neu[offen];
+    if (fertig(neu)) hinweis("Eintrag gelöscht.");
+  });
+  $("f-abbrechen").addEventListener("click", () => formular(null));
+  function fertig(neu) {
+    try { Gewicht.speichern(neu); } catch (e) { hinweis("Speichern hat nicht geklappt. Der Speicher ist voll.", true); return false; }
+    document.activeElement.blur();   // Tastatur auf dem Handy schließen
+    formular(null);
+    zeichnen();
+    return true;
+  }
+
+  // ---------- Start ----------
+  async function starten() {
+    $("gesperrt").textContent = Anmeldung.sitzung() ? "Einen Moment …" : "Bitte melde dich zuerst auf der Startseite unter „Konto“ an.";
+    formular(null);
+    zeichnen();
+    await Freigaben.holen();
+    if (Anmeldung.sitzung()) $("gesperrt").textContent = "Der Gewichtsverlauf ist für dieses Konto nicht freigegeben.";
+    zeichnen();
+    Abgleich.starten();
+  }
+  window.addEventListener("gewicht-abgeglichen", zeichnen);
+  window.addEventListener("storage", zeichnen);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) zeichnen(); });
+  let breite = innerWidth;
+  window.addEventListener("resize", () => { if (innerWidth !== breite) { breite = innerWidth; zeichnen(); } });
+  starten();
+
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("../sw.js").catch(() => {});
+  }
+</script>
+</body>
+</html>

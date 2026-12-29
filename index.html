@@ -99,10 +99,11 @@
   .kachel.plan { grid-column: 1 / -1; min-height: 140px; }
   .kachel.plan .symbol { background: var(--orange-hell); color: var(--orange); }
 
-  /* 4 und 5: Sportplan und Syper-Learning – nur für freigegebene Konten */
+  /* 4 bis 6: Sportplan, Gewichtsverlauf und Syper-Learning – nur für freigegebene Konten */
   .kachel[hidden] { display: none; }
   .kachel.allein { grid-column: 1 / -1; min-height: 140px; }
   .kachel.sport .symbol { background: #e6eff9; color: #2563a8; }
+  .kachel.gewicht .symbol { background: #f0eaf8; color: #7a4fb5; }
   .kachel.syper .symbol { background: #e6e9f4; color: #1f2e5c; }
 
   .woche { display: flex; gap: 6px; position: absolute; top: 22px; right: 16px; }
@@ -157,6 +158,12 @@
       <span class="info" id="info-sport">&nbsp;</span>
     </a>
 
+    <a class="kachel gewicht" id="gewicht" href="gewicht/index.html" hidden>
+      <span class="symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v16h16"/><path d="M8 9l4 3 3-1 5 5"/></svg></span>
+      <span class="titel">Gewicht</span>
+      <span class="info" id="info-gewicht">&nbsp;</span>
+    </a>
+
     <a class="kachel syper" id="syper" href="https://syper-learning.vercel.app/" hidden>
       <span class="symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="15" height="13" rx="2"/><path d="M7 4h12a2 2 0 0 1 2 2v10"/><path d="M3 11h15M7 15h6"/></svg></span>
       <span class="titel">Syper-Learning</span>
@@ -173,6 +180,7 @@
 <script src="teilen/kueche.js"></script>
 <script src="teilen/kueche-abgleich.js"></script>
 <script src="sport/sportplan.js"></script>
+<script src="gewicht/gewicht.js"></script>
 <script>
   // Alle Teile der App teilen sich den Speicher im Browser.
   const lesen = schluessel => { try { return JSON.parse(localStorage.getItem(schluessel)); } catch (e) { return null; } };
@@ -187,12 +195,19 @@
     document.getElementById("konto").classList.toggle("an", angemeldet);
     document.getElementById("konto").setAttribute("aria-label", angemeldet ? "Konto (angemeldet)" : "Anmelden");
 
-    // 4 und 5: nur zeigen, wenn dieses Konto dafür freigegeben ist (allein über die ganze Breite)
-    const sport = document.getElementById("sport"), syper = document.getElementById("syper");
+    // 4 bis 6: nur zeigen, wenn dieses Konto dafür freigegeben ist (bleibt eine übrig, geht sie über die ganze Breite)
+    const sport = document.getElementById("sport"), gewicht = document.getElementById("gewicht"), syper = document.getElementById("syper");
     sport.hidden = !Freigaben.darf(Sportplan.APP);
+    gewicht.hidden = !Freigaben.darf(Gewicht.APP);
     syper.hidden = !Freigaben.darf("syper-learning");
-    sport.classList.toggle("allein", syper.hidden);
-    syper.classList.toggle("allein", sport.hidden);
+    const eigene = [sport, gewicht, syper].filter(k => !k.hidden);
+    eigene.forEach((k, i) => k.classList.toggle("allein", eigene.length % 2 === 1 && i === eigene.length - 1));
+    if (!gewicht.hidden) {
+      // Nur das Datum: Das Gewicht selbst soll nicht jeder sehen, der aufs Handy schaut
+      const letzter = Object.keys(Gewicht.laden()).sort().at(-1);
+      document.getElementById("info-gewicht").textContent = !letzter ? "Noch nichts eingetragen"
+        : letzter === Gewicht.heute() ? "Zuletzt: heute" : "Zuletzt: " + Gewicht.datumText(letzter, { day: "numeric", month: "short", year: "numeric" });
+    }
     if (!sport.hidden) {
       const heuteSport = Sportplan.amTag(Sportplan.laden(), Sportplan.SCHLUESSEL[Sportplan.heute()]);
       document.getElementById("info-sport").textContent = heuteSport.length
@@ -254,6 +269,7 @@
   window.addEventListener("liste-abgeglichen", aktualisieren);
   window.addEventListener("kueche-abgeglichen", aktualisieren);
   window.addEventListener("sportplan-abgeglichen", aktualisieren);
+  window.addEventListener("gewicht-abgeglichen", aktualisieren);
   window.addEventListener("abgleich-status", aktualisieren);
   Abgleich.starten();
 

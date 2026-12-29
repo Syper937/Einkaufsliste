@@ -15,12 +15,18 @@ Die App startet mit drei Kacheln: **Einkaufsliste**, **Rezepte** und **Essenspla
 - Ältere Einträge, die noch nach Datum gespeichert waren, werden einmalig übernommen: die der aktuellen Woche landen auf den passenden Wochentagen, alle alten bleiben unter `essensplan-alt` im Speicher
 - Alles wird sofort gespeichert
 
-Die Kacheln **Sportplan** und **Syper-Learning** erscheinen nur bei Konten, die dafür freigegeben sind (Supabase-Tabelle `app_access`).
+Die Kacheln **Sportplan**, **Gewicht** und **Syper-Learning** erscheinen nur bei Konten, die dafür freigegeben sind (Supabase-Tabelle `app_access`).
 
 ## Sportplan
 - Persönliche feste Woche von Montag bis Sonntag: Sportart, Uhrzeit, Dauer und Notiz, mehrere Einträge pro Tag
 - Antippen ändert, verschiebt auf einen anderen Tag oder löscht einen Eintrag
 - Gehört zum Konto, nicht zum Haushalt: Er ist auf allen eigenen Geräten gleich, niemand sonst sieht ihn
+
+## Gewichtsverlauf
+- Datum frei wählen und Körpergewicht in kg eintragen (Komma oder Punkt), je Tag ein Wert
+- Das Diagramm darunter passt sich bei jedem Eintrag an; antippen zeigt Wert und Datum
+- Ein Eintrag in der Liste lässt sich antippen und dann ändern oder löschen
+- Gehört wie der Sportplan nur zum eigenen Konto. Die Startseite zeigt nur das Datum des letzten Eintrags, nicht das Gewicht
 
 ## Einkaufsliste – Funktionen
 - Artikel mit Kategorie, Menge und Einheit (g, kg, Liter, Bund, Dose …) eintragen (grüner Knopf „hinzufügen“), abhaken, mit der roten Mülltonne löschen
@@ -79,6 +85,7 @@ Wichtig: Die App immer über das Symbol auf dem Home-Bildschirm öffnen. Safari 
 | `rezepte/fotos.js` | Speichert die Fotos in IndexedDB (größerer Speicher im Browser) |
 | `rezepte/erkennen.js` | Erkennt Zutaten und Schritte in eingefügtem Text |
 | `sport/index.html`, `sport/sportplan.js` | Der persönliche Sportplan: Seite, Daten und Abgleich |
+| `gewicht/index.html`, `gewicht/gewicht.js`, `gewicht/diagramm.js` | Der Gewichtsverlauf: Seite, Daten mit Abgleich und Diagramm |
 | `konto/index.html` | An- und Abmelden, Passwort ändern und zurücksetzen |
 | `teilen/anmeldung.js` | Anmeldung bei Supabase und Zugriff auf die Datenbank |
 | `teilen/zusammenfuehren.js` | Regeln, wie Gerät und gemeinsame Liste zusammengeführt werden |
@@ -88,6 +95,7 @@ Wichtig: Die App immer über das Symbol auf dem Home-Bildschirm öffnen. Safari 
 | `teilen/kueche-abgleich.js` | Abgleich von Rezepten, Fotos und Essensplan |
 | `supabase/einkaufsliste.sql` | Tabellen und Zugriffsregeln der Einkaufsliste |
 | `supabase/sportplan.sql` | Tabelle und Zugriffsregeln des Sportplans |
+| `supabase/gewicht.sql` | Tabelle und Zugriffsregeln des Gewichtsverlaufs |
 | `supabase/kueche.sql` | Tabellen, Fotospeicher und Zugriffsregeln für Rezepte und Essensplan |
 | `schrift.woff` | Die Handschrift (Einkaufsliste und ihre Kachel) |
 | `manifest.webmanifest` | Name und Symbol für den Home-Bildschirm |
