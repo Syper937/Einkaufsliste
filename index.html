@@ -99,9 +99,10 @@
   .kachel.plan { grid-column: 1 / -1; min-height: 140px; }
   .kachel.plan .symbol { background: var(--orange-hell); color: var(--orange); }
 
-  /* 4: Syper-Learning – nur für freigegebene Konten, über die ganze Breite */
-  .kachel.syper { grid-column: 1 / -1; min-height: 140px; }
-  .kachel.syper[hidden] { display: none; }
+  /* 4 und 5: Sportplan und Syper-Learning – nur für freigegebene Konten */
+  .kachel[hidden] { display: none; }
+  .kachel.allein { grid-column: 1 / -1; min-height: 140px; }
+  .kachel.sport .symbol { background: #e6eff9; color: #2563a8; }
   .kachel.syper .symbol { background: #e6e9f4; color: #1f2e5c; }
 
   .woche { display: flex; gap: 6px; position: absolute; top: 22px; right: 16px; }
@@ -150,6 +151,12 @@
       <span class="info" id="info-plan">&nbsp;</span>
     </a>
 
+    <a class="kachel sport" id="sport" href="sport/index.html" hidden>
+      <span class="symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7v10M17 7v10M4 9.5v5M20 9.5v5M7 12h10"/></svg></span>
+      <span class="titel">Sportplan</span>
+      <span class="info" id="info-sport">&nbsp;</span>
+    </a>
+
     <a class="kachel syper" id="syper" href="https://syper-learning.vercel.app/" hidden>
       <span class="symbol"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="15" height="13" rx="2"/><path d="M7 4h12a2 2 0 0 1 2 2v10"/><path d="M3 11h15M7 15h6"/></svg></span>
       <span class="titel">Syper-Learning</span>
@@ -159,11 +166,13 @@
 </main>
 
 <script src="teilen/anmeldung.js"></script>
+<script src="teilen/freigaben.js"></script>
 <script src="teilen/zusammenfuehren.js"></script>
 <script src="teilen/abgleich.js"></script>
 <script src="rezepte/fotos.js"></script>
 <script src="teilen/kueche.js"></script>
 <script src="teilen/kueche-abgleich.js"></script>
+<script src="sport/sportplan.js"></script>
 <script>
   // Alle Teile der App teilen sich den Speicher im Browser.
   const lesen = schluessel => { try { return JSON.parse(localStorage.getItem(schluessel)); } catch (e) { return null; } };
@@ -178,8 +187,17 @@
     document.getElementById("konto").classList.toggle("an", angemeldet);
     document.getElementById("konto").setAttribute("aria-label", angemeldet ? "Konto (angemeldet)" : "Anmelden");
 
-    // 4: Syper-Learning – nur zeigen, wenn dieses Konto freigegeben ist
-    document.getElementById("syper").hidden = !freigegeben("syper-learning");
+    // 4 und 5: nur zeigen, wenn dieses Konto dafür freigegeben ist (allein über die ganze Breite)
+    const sport = document.getElementById("sport"), syper = document.getElementById("syper");
+    sport.hidden = !Freigaben.darf(Sportplan.APP);
+    syper.hidden = !Freigaben.darf("syper-learning");
+    sport.classList.toggle("allein", syper.hidden);
+    syper.classList.toggle("allein", sport.hidden);
+    if (!sport.hidden) {
+      const heuteSport = Sportplan.amTag(Sportplan.laden(), Sportplan.SCHLUESSEL[Sportplan.heute()]);
+      document.getElementById("info-sport").textContent = heuteSport.length
+        ? "Heute: " + heuteSport.map(e => [e.zeit, e.sport].filter(Boolean).join(" ")).join(", ") : "Heute kein Sport";
+    }
 
     // 1: Einkaufsliste – wie viel ist noch offen?
     const l = lesen("einkaufsliste");
@@ -224,24 +242,7 @@
     });
   }
 
-  // ---------- Freigaben ----------
-  // Welche weiteren Apps darf das Konto sehen? Steht in der Supabase-Tabelle app_access.
-  // Das Ergebnis wird je Konto gemerkt, damit die Kachel sofort und auch offline da ist.
-  // Hier geht es nur um die Anzeige: Syper-Learning prüft die Freigabe selbst noch einmal.
-  const FREIGABEN = "einkaufsliste-freigaben";
-  function freigegeben(app) {
-    const s = Anmeldung.sitzung(), f = lesen(FREIGABEN);
-    return !!s && !!f && f.nutzer === s.nutzer && f.apps.includes(app);
-  }
-  async function freigabenHolen() {
-    const s = Anmeldung.sitzung();
-    if (!s) return;
-    try {
-      const zeilen = await Anmeldung.datenbank(`app_access?select=app&user_id=eq.${s.nutzer}`);
-      localStorage.setItem(FREIGABEN, JSON.stringify({ nutzer: s.nutzer, apps: zeilen.map(z => z.app) }));
-      aktualisieren();
-    } catch (e) {}   // ohne Netz gilt, was gemerkt ist
-  }
+  const freigabenHolen = () => Freigaben.holen().then(aktualisieren);
 
   aktualisieren();
   freigabenHolen();
@@ -252,6 +253,7 @@
   // Gemeinsamer Haushalt (nur mit Anmeldung)
   window.addEventListener("liste-abgeglichen", aktualisieren);
   window.addEventListener("kueche-abgeglichen", aktualisieren);
+  window.addEventListener("sportplan-abgeglichen", aktualisieren);
   window.addEventListener("abgleich-status", aktualisieren);
   Abgleich.starten();
 

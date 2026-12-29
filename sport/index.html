@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sportplan</title>
+<!-- Persönlicher Wochenplan für Sport, nur für freigegebene Konten -->
+<meta name="theme-color" content="#f4f2ee">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Einkauf">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<style>
+  /* Schlichtes Design wie im Essensplan, Blau als eigene Farbe */
+  :root {
+    --hg: #f4f2ee; --karte: #fff; --text: #1d1d1f; --text2: #6e6c69; --linie: #e7e3dc; --feld: #f7f5f1;
+    --gruen: #2e8b4f; --blau: #2563a8; --blau-hell: #e6eff9; --rot: #c2402f;
+    --schatten: 0 1px 2px rgba(0,0,0,.05), 0 2px 8px rgba(0,0,0,.04);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--hg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 17px; line-height: 1.45;
+    padding: 0 max(16px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  .app { max-width: 640px; margin: 0 auto; }
+  a { color: var(--gruen); text-decoration: none; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: 0; padding: 0; }
+  :focus-visible { outline: 2px solid var(--blau); outline-offset: 2px; }
+
+  .leiste {
+    position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between;
+    min-height: 52px; margin: 0 -16px; padding: env(safe-area-inset-top) 16px 0;
+    background: rgba(244,242,238,.92); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  }
+  .zurueck { font-weight: 500; }
+  .heute-knopf { color: var(--gruen); font-weight: 600; font-size: 16px; padding: 6px 0; }
+  h1 { font-size: 30px; line-height: 1.15; margin: 6px 0 2px; }
+  .summe { margin: 0; color: var(--text2); font-size: 15px; }
+
+  .tag { background: var(--karte); border-radius: 16px; padding: 14px 16px 8px; margin-top: 12px; box-shadow: var(--schatten); scroll-margin: 64px; }
+  .tag.heute { box-shadow: 0 0 0 2px var(--blau), var(--schatten); }
+  .tag-kopf { display: flex; align-items: baseline; margin-bottom: 8px; }
+  .tag-kopf h2 { font-size: 19px; margin: 0; }
+  .marke { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--blau); background: var(--blau-hell); padding: 2px 8px; border-radius: 99px; }
+  .eintrag {
+    display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; margin-bottom: 6px;
+    padding: 8px 12px; text-align: left; background: var(--blau-hell); border-radius: 12px;
+  }
+  .eintrag .zeit { flex: none; min-width: 48px; font-weight: 700; color: var(--blau); font-variant-numeric: tabular-nums; }
+  .eintrag .was { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+  .eintrag .notiz { display: block; font-weight: 400; font-size: 15px; color: #55606c; }
+  .eintrag .dauer { flex: none; font-size: 15px; color: #55606c; }
+  .neu { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--blau); font-weight: 600; font-size: 15px; }
+  .neu svg { width: 18px; height: 18px; }
+
+  /* Blatt zum Eintragen */
+  dialog {
+    width: 100%; max-width: 640px; max-height: 92vh; margin: auto auto 0; border: 0; overflow-y: auto;
+    padding: 18px 16px max(20px, env(safe-area-inset-bottom)); background: var(--hg); color: var(--text); border-radius: 20px 20px 0 0;
+  }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  @media (min-width: 700px) { dialog { margin: auto; max-width: 480px; border-radius: 20px; padding: 24px; } }
+  dialog h2 { font-size: 20px; margin: 0 0 12px; outline: none; }
+  form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .breit { grid-column: 1 / -1; }
+  label { min-width: 0; font-size: 15px; font-weight: 600; }
+  input, select {
+    display: block; width: 100%; min-width: 0; height: 46px; margin-top: 4px; padding: 0 12px; font-size: 17px; font-weight: 400;
+    border: 1px solid #d5d0c7; border-radius: 12px; background-color: #fff; -webkit-appearance: none; appearance: none; text-align: left;
+  }
+  select {
+    padding-right: 32px; background-repeat: no-repeat; background-position: right 12px center;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%236e6c69' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+  }
+  .vorschlaege { display: flex; flex-wrap: wrap; gap: 8px; }
+  .vorschlaege button { min-height: 38px; padding: 0 14px; border-radius: 99px; background: #fff; border: 1px solid #d5d0c7; font-size: 15px; }
+  .vorschlaege button[aria-pressed=true] { background: var(--blau); border-color: var(--blau); color: #fff; }
+  .haupt { height: 48px; border-radius: 12px; background: var(--blau); color: #fff; font-weight: 600; }
+  .neben { height: 48px; border-radius: 12px; border: 1px solid #d5d0c7; background: #fff; font-weight: 600; }
+  .loeschen { height: 44px; color: var(--rot); font-weight: 600; }
+  .gesperrt { background: var(--karte); border-radius: 16px; padding: 20px; margin-top: 16px; box-shadow: var(--schatten); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="leiste">
+    <a href="../index.html" class="zurueck">‹ Start</a>
+    <button type="button" class="heute-knopf" id="heute-knopf" hidden>Heute</button>
+  </header>
+  <h1>Sportplan</h1>
+  <p class="summe" id="summe"></p>
+  <main id="tage"></main>
+  <p class="gesperrt" id="gesperrt" role="status" hidden></p>
+</div>
+
+<dialog id="blatt" aria-labelledby="b-kopf">
+  <h2 id="b-kopf" tabindex="-1" autofocus></h2>
+  <form id="b-form">
+    <label class="breit">Sport<input id="b-sport" maxlength="60" autocomplete="off" placeholder="z. B. Laufen" required></label>
+    <div class="vorschlaege breit" id="b-vorschlaege" role="group" aria-label="Vorschläge"></div>
+    <label>Uhrzeit<input id="b-zeit" type="time"></label>
+    <label>Dauer<select id="b-dauer"></select></label>
+    <label class="breit">Tag<select id="b-tag"></select></label>
+    <label class="breit">Notiz<input id="b-notiz" maxlength="200" autocomplete="off" placeholder="z. B. Beine, mit Tom, 5 km"></label>
+    <button type="button" class="neben" id="b-abbrechen">Abbrechen</button>
+    <button class="haupt">Speichern</button>
+    <button type="button" class="loeschen breit" id="b-loeschen">Eintrag löschen</button>
+  </form>
+</dialog>
+
+<script src="../teilen/anmeldung.js"></script>
+<script src="../teilen/freigaben.js"></script>
+<script src="../teilen/zusammenfuehren.js"></script>
+<script src="../teilen/abgleich.js"></script>
+<script src="../teilen/kueche.js"></script>
+<script src="sportplan.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const { TAGE, SCHLUESSEL } = Sportplan;
+  const SPORTARTEN = ["Laufen", "Krafttraining", "Radfahren", "Schwimmen", "Yoga", "Dehnen", "Fußball", "Wandern"];
+  const DAUERN = [15, 20, 30, 45, 60, 75, 90, 120, 180];
+  const minuten = n => n < 60 ? `${n} Min.` : `${Math.floor(n / 60)} Std.${n % 60 ? ` ${n % 60} Min.` : ""}`;
+
+  let plan = {};
+  let offen = null;   // Nummer des Eintrags, der gerade bearbeitet wird (null = neuer Eintrag)
+
+  // ---------- Woche zeichnen ----------
+  function zeichnen() {
+    const darf = Freigaben.darf(Sportplan.APP);
+    $("tage").hidden = $("summe").hidden = $("heute-knopf").hidden = !darf;
+    $("gesperrt").hidden = darf;
+    if (!darf) { plan = {}; $("tage").replaceChildren(); if ($("blatt").open) $("blatt").close(); return; }
+
+    plan = Sportplan.laden();
+    const alle = Object.values(plan), summe = alle.reduce((s, e) => s + (e.dauer || 0), 0);
+    $("summe").textContent = !alle.length ? "Noch nichts eingetragen"
+      : `${alle.length}-mal pro Woche${summe ? ` · ${minuten(summe)}` : ""}`;
+    $("tage").replaceChildren(...SCHLUESSEL.map(tagKarte));
+  }
+
+  function tagKarte(tag, i) {
+    const karte = document.createElement("section");
+    const istHeute = i === Sportplan.heute();
+    karte.className = "tag" + (istHeute ? " heute" : "");
+    karte.id = "tag-" + tag;
+    karte.innerHTML = `
+      <div class="tag-kopf"><h2>${TAGE[i]}</h2>${istHeute ? '<span class="marke">Heute</span>' : ""}</div>
+      <div class="eintraege"></div>
+      <button type="button" class="neu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Sport eintragen
+      </button>`;
+    karte.querySelector(".neu").setAttribute("aria-label", `Sport am ${TAGE[i]} eintragen`);
+    karte.querySelector(".neu").addEventListener("click", () => oeffnen(null, { tag }));
+    Sportplan.amTag(plan, tag).forEach(e => {
+      const zeile = document.createElement("button");
+      zeile.type = "button";
+      zeile.className = "eintrag";
+      zeile.innerHTML = `<span class="zeit"></span><span class="was"></span><span class="dauer"></span>`;
+      zeile.querySelector(".zeit").textContent = e.zeit || "–";
+      zeile.querySelector(".was").textContent = e.sport;
+      if (e.notiz) {
+        const notiz = document.createElement("span");
+        notiz.className = "notiz"; notiz.textContent = e.notiz;
+        zeile.querySelector(".was").append(notiz);
+      }
+      zeile.querySelector(".dauer").textContent = e.dauer ? minuten(e.dauer) : "";
+      zeile.addEventListener("click", () => oeffnen(e.id, e));
+      karte.querySelector(".eintraege").append(zeile);
+    });
+    return karte;
+  }
+
+  // ---------- Eintragen und ändern ----------
+  SCHLUESSEL.forEach((k, i) => $("b-tag").add(new Option(TAGE[i], k)));
+
+  function vorschlaegeZeichnen() {
+    // Eigene Sportarten zuerst
+    const eigene = [...new Set(Object.values(plan).map(e => e.sport))];
+    const alle = [...eigene, ...SPORTARTEN.filter(s => !eigene.includes(s))].slice(0, 12);
+    $("b-vorschlaege").replaceChildren(...alle.map(s => {
+      const knopf = document.createElement("button");
+      knopf.type = "button"; knopf.textContent = s;
+      knopf.addEventListener("click", () => { $("b-sport").value = s; markieren(); });
+      return knopf;
+    }));
+    markieren();
+  }
+  function markieren() {
+    [...$("b-vorschlaege").children].forEach(k => k.setAttribute("aria-pressed", k.textContent === $("b-sport").value.trim()));
+  }
+  $("b-sport").addEventListener("input", markieren);
+
+  function oeffnen(id, e) {
+    offen = id;
+    $("b-kopf").textContent = id ? "Eintrag ändern" : "Sport eintragen";
+    $("b-sport").value = e.sport || "";
+    $("b-zeit").value = e.zeit || "";
+    const dauern = [...new Set([...DAUERN, ...(e.dauer ? [e.dauer] : [])])].sort((a, b) => a - b);
+    $("b-dauer").replaceChildren(new Option("keine Angabe", ""), ...dauern.map(n => new Option(minuten(n), n)));
+    $("b-dauer").value = e.dauer || "";
+    $("b-tag").value = e.tag;
+    $("b-notiz").value = e.notiz || "";
+    $("b-loeschen").hidden = !id;
+    vorschlaegeZeichnen();
+    $("blatt").showModal();
+  }
+
+  $("b-form").addEventListener("submit", ev => {
+    ev.preventDefault();
+    const sport = $("b-sport").value.trim();
+    if (!sport) { $("b-sport").value = ""; $("b-sport").reportValidity(); return; }
+    const eintraege = Sportplan.laden();   // immer frisch, der Abgleich kann etwas geändert haben
+    eintraege[offen || "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)] = {
+      tag: $("b-tag").value, sport, zeit: $("b-zeit").value, dauer: Number($("b-dauer").value) || 0, notiz: $("b-notiz").value.trim(),
+    };
+    fertig(eintraege);
+  });
+  $("b-loeschen").addEventListener("click", () => {
+    const eintraege = Sportplan.laden();
+    delete eintraege[offen];
+    fertig(eintraege);
+  });
+  function fertig(eintraege) {
+    try { Sportplan.speichern(eintraege); } catch (e) { alert("Speichern hat nicht geklappt. Der Speicher ist voll."); return; }
+    $("blatt").close();
+    zeichnen();
+  }
+  $("b-abbrechen").addEventListener("click", () => $("blatt").close());
+
+  // ---------- Start ----------
+  function zuHeute(sanft) {
+    const karte = $("tag-" + SCHLUESSEL[Sportplan.heute()]);
+    if (karte) karte.scrollIntoView({ block: "center", behavior: sanft ? "smooth" : "auto" });
+  }
+  $("heute-knopf").addEventListener("click", () => zuHeute(true));
+
+  async function starten() {
+    $("gesperrt").textContent = Anmeldung.sitzung() ? "Einen Moment …" : "Bitte melde dich zuerst auf der Startseite unter „Konto“ an.";
+    zeichnen();
+    if (Freigaben.darf(Sportplan.APP)) zuHeute(false);
+    await Freigaben.holen();
+    if (Anmeldung.sitzung()) $("gesperrt").textContent = "Der Sportplan ist für dieses Konto nicht freigegeben.";
+    zeichnen();
+    Abgleich.starten();
+  }
+  window.addEventListener("sportplan-abgeglichen", zeichnen);
+  window.addEventListener("storage", zeichnen);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) zeichnen(); });
+  starten();
+
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("../sw.js").catch(() => {});
+  }
+</script>
+</body>
+</html>

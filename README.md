@@ -15,7 +15,12 @@ Die App startet mit drei Kacheln: **Einkaufsliste**, **Rezepte** und **Essenspla
 - Ältere Einträge, die noch nach Datum gespeichert waren, werden einmalig übernommen: die der aktuellen Woche landen auf den passenden Wochentagen, alle alten bleiben unter `essensplan-alt` im Speicher
 - Alles wird sofort gespeichert
 
-Eine vierte Kachel **Syper-Learning** erscheint nur bei Konten, die dafür freigegeben sind (Supabase-Tabelle `app_access`).
+Die Kacheln **Sportplan** und **Syper-Learning** erscheinen nur bei Konten, die dafür freigegeben sind (Supabase-Tabelle `app_access`).
+
+## Sportplan
+- Persönliche feste Woche von Montag bis Sonntag: Sportart, Uhrzeit, Dauer und Notiz, mehrere Einträge pro Tag
+- Antippen ändert, verschiebt auf einen anderen Tag oder löscht einen Eintrag
+- Gehört zum Konto, nicht zum Haushalt: Er ist auf allen eigenen Geräten gleich, niemand sonst sieht ihn
 
 ## Einkaufsliste – Funktionen
 - Artikel mit Kategorie, Menge und Einheit (g, kg, Liter, Bund, Dose …) eintragen (grüner Knopf „hinzufügen“), abhaken, mit der roten Mülltonne löschen
@@ -73,13 +78,16 @@ Wichtig: Die App immer über das Symbol auf dem Home-Bildschirm öffnen. Safari 
 | `rezepte/ocr/` | Texterkennung: Tesseract-Engine (WebAssembly), deutsche Sprachdaten, Hintergrund-Worker `leser.js` |
 | `rezepte/fotos.js` | Speichert die Fotos in IndexedDB (größerer Speicher im Browser) |
 | `rezepte/erkennen.js` | Erkennt Zutaten und Schritte in eingefügtem Text |
+| `sport/index.html`, `sport/sportplan.js` | Der persönliche Sportplan: Seite, Daten und Abgleich |
 | `konto/index.html` | An- und Abmelden, Passwort ändern und zurücksetzen |
 | `teilen/anmeldung.js` | Anmeldung bei Supabase und Zugriff auf die Datenbank |
 | `teilen/zusammenfuehren.js` | Regeln, wie Gerät und gemeinsame Liste zusammengeführt werden |
+| `teilen/freigaben.js` | Welche besonderen Kacheln das Konto sehen darf |
 | `teilen/abgleich.js` | Holt und sendet Änderungen, enthält den Abgleich der Einkaufsliste |
 | `teilen/kueche.js` | Regeln für Rezepte und Essensplan |
 | `teilen/kueche-abgleich.js` | Abgleich von Rezepten, Fotos und Essensplan |
 | `supabase/einkaufsliste.sql` | Tabellen und Zugriffsregeln der Einkaufsliste |
+| `supabase/sportplan.sql` | Tabelle und Zugriffsregeln des Sportplans |
 | `supabase/kueche.sql` | Tabellen, Fotospeicher und Zugriffsregeln für Rezepte und Essensplan |
 | `schrift.woff` | Die Handschrift (Einkaufsliste und ihre Kachel) |
 | `manifest.webmanifest` | Name und Symbol für den Home-Bildschirm |
