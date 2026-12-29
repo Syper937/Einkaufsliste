@@ -18,10 +18,10 @@ Die App startet mit drei Kacheln: **Einkaufsliste**, **Rezepte** und **Essenspla
 Eine vierte Kachel **Syper-Learning** erscheint nur bei Konten, die dafür freigegeben sind (Supabase-Tabelle `app_access`).
 
 ## Einkaufsliste – Funktionen
-- Artikel mit Kategorie und Menge eintragen (grüner Knopf „hinzufügen“), abhaken, mit der roten Mülltonne löschen
+- Artikel mit Kategorie, Menge und Einheit (g, kg, Liter, Bund, Dose …) eintragen (grüner Knopf „hinzufügen“), abhaken, mit der roten Mülltonne löschen
 - Erledigte Artikel lassen sich mit dem Kreispfeil ↺ wieder auf „offen“ setzen
 - Artikel und Kategorien per Ziehen am Griff ⠿ verschieben (auch mit dem Finger)
-- Doppeltippen auf einen Artikel benennt ihn um
+- Der Stift neben einem Artikel (oder Doppeltippen) öffnet ihn zum Bearbeiten: Name, Menge, Einheit und Kategorie
 - Ohne Anmeldung bleibt die Liste nur im Browser des Geräts
 - Mit Anmeldung ist es eine **gemeinsame Liste** für den Haushalt (siehe unten)
 - Funktioniert nach dem ersten Öffnen auch offline
@@ -66,6 +66,7 @@ Wichtig: Die App immer über das Symbol auf dem Home-Bildschirm öffnen. Safari 
 | --- | --- |
 | `index.html` | Die Startseite mit den drei Kacheln |
 | `liste/index.html` | Die Einkaufsliste (Design und Logik) |
+| `liste/menge.js` | Einheiten; zerlegt eine Menge in Zahl und Einheit |
 | `essensplan/index.html` | Der Essensplan |
 | `rezepte/index.html` | Das Rezeptbuch |
 | `rezepte/bildtext.js` | Bereitet Bildschirmfotos vor und schickt sie an die Texterkennung |

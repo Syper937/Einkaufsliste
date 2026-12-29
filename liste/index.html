@@ -86,11 +86,17 @@
   /* ---------- Eingabezeile ---------- */
   form {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 70px 150px auto;
-    gap: 10px;
+    grid-template-columns: minmax(0, 1fr) 90px 120px;
+    grid-template-areas: "name menge einheit" "kat dazu dazu";
+    gap: 0 16px;
     margin-top: var(--zeile);
   }
   form > * { min-width: 0; }
+  #name { grid-area: name; }
+  #menge { grid-area: menge; }
+  #einheit { grid-area: einheit; }
+  #kategorie { grid-area: kat; }
+  #eingabe .dazu { grid-area: dazu; }
   input, select, button {
     font: inherit;
     color: var(--tinte);
@@ -146,8 +152,8 @@
 
   ul { list-style: none; margin: 0; padding: 0; min-height: 4px; }
   li {
-    height: var(--zeile);
-    display: flex; align-items: center; gap: 10px;
+    min-height: var(--zeile);      /* lange Namen dürfen über mehrere Linien gehen */
+    display: flex; align-items: flex-start; gap: 10px;
     margin-left: -26px;            /* Griff ragt in den Rand */
     cursor: grab;
     -webkit-user-select: none; user-select: none;
@@ -161,7 +167,7 @@
   /* Selbstgemalte Checkbox */
   li input[type=checkbox] {
     appearance: none;
-    width: 20px; height: 20px; margin: 0;
+    width: 20px; height: 20px; margin: 8px 0;
     border: 2px solid var(--tinte);
     border-radius: 3px 5px 2px 4px;
     transform: rotate(-3deg);
@@ -174,7 +180,7 @@
     border: solid var(--tinte); border-width: 0 3px 3px 0;
     transform: rotate(40deg);
   }
-  li .name { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  li .name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   li.erledigt .name {
     text-decoration: line-through; text-decoration-thickness: 2px;
     color: var(--tinte-hell);
@@ -188,7 +194,22 @@
   }
   li .muell:hover { opacity: 1; }
   li .muell svg { width: 20px; height: 20px; display: block; }
-  li .zurueck { color: var(--tinte); }
+  li .zurueck, li .stift { color: var(--tinte); }
+
+  /* ---------- Zettel zum Bearbeiten ---------- */
+  dialog {
+    width: min(420px, calc(100vw - 32px)); padding: 20px 24px 24px; border: 0; border-radius: 6px;
+    background: var(--papier); color: var(--tinte); font: inherit;
+    box-shadow: 0 12px 40px rgba(0,0,0,.35);
+  }
+  dialog::backdrop { background: rgba(60,50,35,.45); }
+  dialog h2 { outline: none; margin: 0 0 8px; font-size: 32px; line-height: 1.2; }
+  dialog form { display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: none; gap: 12px 16px; margin: 0; }
+  dialog label { font-size: 20px; line-height: 1.2; color: #5468a5; min-width: 0; }
+  dialog label.breit { grid-column: 1 / -1; }
+  dialog input, dialog select { display: block; width: 100%; height: 42px; font-size: 26px; border-bottom: 2px solid var(--linie); }
+  dialog .dazu { justify-self: stretch; height: 44px; margin: 8px 0 0; }
+  dialog .abbrechen { height: 44px; margin-top: 8px; font-size: 24px; color: var(--rot); }
 
   /* Verschieben */
   .zieht { opacity: .35; }
@@ -213,7 +234,7 @@
     .griff { opacity: 1; }
     li .griff, .gruppe h2 .griff { width: 30px; font-size: 20px; }
     li, .gruppe h2 { margin-left: -40px; }
-    li input[type=checkbox] { width: 24px; height: 24px; }
+    li input[type=checkbox] { width: 24px; height: 24px; margin: 6px 0; }
     li .muell { padding: 0 8px; }
     li .muell svg { width: 22px; height: 22px; }
   }
@@ -223,16 +244,14 @@
     body { font-size: 24px; padding-left: 8px; padding-right: 8px; }
     h1 { font-size: 42px; }
     .seite { padding-left: 66px; padding-right: 14px; }
-    /* Eingaben untereinander: Kategorie, Artikel, Menge, Plus */
-    form {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: "kat" "name" "menge" "dazu";
-      gap: 0;
+    /* Eingaben untereinander: Kategorie, Artikel, Menge mit Einheit, Knopf */
+    #eingabe {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-areas: "kat kat" "name name" "menge einheit" "dazu dazu";
+      gap: 0 12px;
     }
-    #kategorie { grid-area: kat; font-size: 22px; width: 100%; }
-    #name { grid-area: name; }
-    #menge { grid-area: menge; }
-    .dazu { grid-area: dazu; }
+    li { gap: 6px; }
+    #kategorie { font-size: 22px; width: 100%; }
     .leiste { gap: 6px; }
     .filter, .streichen { font-size: 20px; padding: 0 5px; }
   }
@@ -247,9 +266,10 @@
     <p class="summe"><span id="summe"></span><span class="geteilt" id="geteilt" role="status"></span></p>
 
     <form id="eingabe">
-      <input id="name" placeholder="Artikel" autocomplete="off" required>
-      <input id="menge" placeholder="Menge" autocomplete="off">
-      <select id="kategorie">
+      <input id="name" placeholder="Artikel" aria-label="Artikel" autocomplete="off" maxlength="200" required>
+      <input id="menge" placeholder="Menge" aria-label="Menge" inputmode="decimal" autocomplete="off" maxlength="12">
+      <select id="einheit" aria-label="Einheit"></select>
+      <select id="kategorie" aria-label="Kategorie">
         <option>Obst &amp; Gemüse</option>
         <option>Kühlregal</option>
         <option>Brot &amp; Backwaren</option>
@@ -273,9 +293,22 @@
   </div>
 </div>
 
+<dialog id="zettel" aria-labelledby="z-kopf">
+  <h2 id="z-kopf" tabindex="-1" autofocus>Artikel bearbeiten</h2>
+  <form id="z-form">
+    <label class="breit">Artikel<input id="z-name" autocomplete="off" maxlength="200" required></label>
+    <label>Menge<input id="z-menge" inputmode="decimal" autocomplete="off" maxlength="12"></label>
+    <label>Einheit<select id="z-einheit"></select></label>
+    <label class="breit">Kategorie<select id="z-kategorie"></select></label>
+    <button type="button" class="abbrechen" id="z-abbrechen">Abbrechen</button>
+    <button class="dazu">Speichern</button>
+  </form>
+</dialog>
+
 <script src="../teilen/anmeldung.js"></script>
 <script src="../teilen/zusammenfuehren.js"></script>
 <script src="../teilen/abgleich.js"></script>
+<script src="menge.js"></script>
 <script>
   // ---------- Daten laden und speichern (bleiben im Browser erhalten) ----------
   const SPEICHER = "einkaufsliste";
@@ -314,24 +347,67 @@
   }
 
   // ---------- Neuen Artikel hinzufügen ----------
+  Menge.auswahl(document.getElementById("einheit"));
+  Menge.nurZahl(document.getElementById("menge"));
   document.getElementById("eingabe").addEventListener("submit", e => {
     e.preventDefault();
     const name = document.getElementById("name");
     const menge = document.getElementById("menge");
+    const einheit = document.getElementById("einheit");
     const kat = document.getElementById("kategorie");
+    const qty = Menge.zusammen(menge.value, einheit.value);
     if (!name.value.trim()) return;
     // Steht der Artikel schon als erledigt drauf? Dann wieder auf offen setzen statt doppelt eintragen.
     const neuName = name.value.trim().toLowerCase();
     const erledigt = artikel.find(a => a.done && a.name.trim().toLowerCase() === neuName);
     if (erledigt && !artikel.some(a => !a.done && a.name.trim().toLowerCase() === neuName)) {
       erledigt.done = false;
-      if (menge.value.trim()) erledigt.qty = menge.value.trim();
+      if (qty) erledigt.qty = qty;
     } else {
-      artikel.push({ id: Date.now() + Math.random(), name: name.value.trim(), qty: menge.value.trim(), cat: kat.value, done: false });
+      artikel.push({ id: Date.now() + Math.random(), name: name.value.trim(), qty, cat: kat.value, done: false });
     }
-    name.value = ""; menge.value = ""; name.focus();
+    name.value = ""; menge.value = ""; einheit.value = ""; name.focus();
     speichern(); zeichnen();
   });
+
+  // ---------- Artikel bearbeiten ----------
+  const zettel = document.getElementById("zettel");
+  const zFeld = { name: document.getElementById("z-name"), zahl: document.getElementById("z-menge"), einheit: document.getElementById("z-einheit"), cat: document.getElementById("z-kategorie") };
+  const zLesen = () => ({ name: zFeld.name.value.trim(), qty: Menge.zusammen(zFeld.zahl.value, zFeld.einheit.value), cat: zFeld.cat.value });
+  let offen = null;   // der Artikel, der gerade bearbeitet wird, und die Werte beim Öffnen
+  Menge.nurZahl(zFeld.zahl);
+
+  function bearbeiten(a) {
+    const { zahl, einheit } = Menge.zerlegen(a.qty);
+    zFeld.name.value = a.name;
+    zFeld.zahl.value = zahl;
+    Menge.auswahl(zFeld.einheit, einheit);
+    const kategorien = [...document.getElementById("kategorie").options].map(o => o.value);
+    if (!kategorien.includes(a.cat)) kategorien.push(a.cat);
+    zFeld.cat.replaceChildren(...kategorien.map(k => new Option(k, k)));
+    zFeld.cat.value = a.cat;
+    offen = { artikel: { ...a }, werte: zLesen() };
+    zettel.showModal();
+  }
+  document.getElementById("z-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const neu = zLesen();
+    if (!neu.name) { zFeld.name.value = ""; zFeld.name.reportValidity(); return; }
+    // Nur übernehmen, was hier geändert wurde – der Rest kann inzwischen von den anderen kommen
+    const felder = Object.keys(neu).filter(k => neu[k] !== offen.werte[k]);
+    let a = finde(offen.artikel.id);
+    if (felder.length) {
+      if (!a) {   // inzwischen gelöscht: mit der Änderung neu eintragen
+        a = { ...offen.artikel, id: Date.now() + Math.random() };
+        artikel.push(a);
+      }
+      felder.forEach(k => { a[k] = neu[k]; });
+      if (felder.includes("cat")) { artikel = artikel.filter(x => x !== a); artikel.push(a); }   // ans Ende der neuen Kategorie
+      speichern(); zeichnen();
+    }
+    zettel.close();
+  });
+  document.getElementById("z-abbrechen").addEventListener("click", () => zettel.close());
 
   // ---------- Filter ----------
   document.querySelectorAll(".filter").forEach(knopf => {
@@ -491,7 +567,7 @@
     });
   }
 
-  // Eine Zeile: Griff · Kästchen · Name · × (löschen) · Menge
+  // Eine Zeile: Griff · Kästchen · Name · Menge · Stift · Mülltonne
   function zeile(a) {
     const li = document.createElement("li");
     li.dataset.id = a.id;
@@ -517,17 +593,22 @@
     const name = document.createElement("span");
     name.className = "name";
     name.textContent = a.name;
-    name.title = "Doppelklick / Doppeltippen zum Umbenennen";
-    name.addEventListener("dblclick", () => {
-      const neu = prompt("Artikel umbenennen:", a.name);
-      if (neu && neu.trim()) { a.name = neu.trim(); speichern(); zeichnen(); }
-    });
+    name.title = "Doppelklick / Doppeltippen zum Bearbeiten";
+    name.addEventListener("dblclick", () => bearbeiten(a));
 
-    // Menge als "× 2" – das × ist nur ein Malzeichen
+    // Menge: "500 g" – nur eine reine Stückzahl bekommt ein Malzeichen davor ("× 2")
     const menge = document.createElement("span");
     menge.className = "menge";
-    if (a.qty) menge.innerHTML = `<span class="mal">×</span>`;
+    if (a.qty && !Menge.zerlegen(a.qty).einheit) menge.innerHTML = `<span class="mal">×</span>`;
     menge.append(a.qty);
+
+    // Stift zum Bearbeiten
+    const stift = document.createElement("button");
+    stift.className = "muell stift";
+    stift.title = "Bearbeiten";
+    stift.setAttribute("aria-label", `${a.name} bearbeiten`);
+    stift.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/></svg>`;
+    stift.addEventListener("click", () => bearbeiten(a));
 
     // Rote Mülltonne zum Löschen
     const muell = document.createElement("button");
@@ -545,7 +626,7 @@
     zurueck.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/></svg>`;
     zurueck.addEventListener("click", () => { a.done = false; speichern(); zeichnen(); });
 
-    li.append(griff, box, name, menge, a.done ? zurueck : muell);
+    li.append(griff, box, name, menge, stift, a.done ? zurueck : muell);
     return li;
   }
 
